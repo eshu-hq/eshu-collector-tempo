@@ -18,7 +18,7 @@ func assertSHA256FreshnessHint(t *testing.T, hint string) {
 	t.Helper()
 
 	if hint == "tempo_observed_metadata" {
-		t.Fatalf("FreshnessHint = %q, must not be the constant placeholder", hint)
+		t.Fatalf("FreshnessHint = %q, must not be the legacy constant", hint)
 	}
 	digest, ok := strings.CutPrefix(hint, "sha256:")
 	if !ok {
