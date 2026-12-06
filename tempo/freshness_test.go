@@ -343,8 +343,14 @@ func TestCollectLiveHTTPFreshnessHintStableAcrossRuns(t *testing.T) {
 	server := parityLiveServer(t)
 	t.Cleanup(server.Close)
 
+	clockStep := 0
+	baseTime := time.Date(2026, time.May, 1, 12, 0, 0, 0, time.UTC)
 	source, err := NewClaimedSource(SourceConfig{
 		CollectorInstanceID: "collector-tempo-parity",
+		Now: func() time.Time {
+			clockStep++
+			return baseTime.Add(time.Duration(clockStep) * time.Minute)
+		},
 		Targets: []TargetConfig{{
 			ScopeID:              "tempo:parity:prod",
 			InstanceID:           "tempo-parity",
@@ -366,7 +372,6 @@ func TestCollectLiveHTTPFreshnessHintStableAcrossRuns(t *testing.T) {
 	if err != nil {
 		t.Fatalf("first Collect(live) error = %v, want nil", err)
 	}
-	time.Sleep(2 * time.Millisecond)
 	secondClaim := parityTestClaim(t, testClaimSpec{GenerationID: "tempo:live:2"})
 	second, err := source.Collect(context.Background(), secondClaim)
 	if err != nil {
