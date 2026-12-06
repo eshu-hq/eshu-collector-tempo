@@ -10,7 +10,6 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
-	"fmt"
 	"hash"
 	"slices"
 	"strings"
@@ -76,7 +75,12 @@ func canonicalFactBytes(fact collector.Fact) []byte {
 	}
 	encoded, err := json.Marshal(canonical)
 	if err != nil {
-		return fmt.Appendf(nil, "%#v", canonical)
+		fallback := canonical
+		fallback.Payload = map[string]any{"_unmarshalable_payload": true}
+		if fallbackEncoded, fbErr := json.Marshal(fallback); fbErr == nil {
+			return fallbackEncoded
+		}
+		return []byte(canonical.Kind + ":" + canonical.SchemaVersion + ":" + canonical.StableIdentity)
 	}
 	return encoded
 }

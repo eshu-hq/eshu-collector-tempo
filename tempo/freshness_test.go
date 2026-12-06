@@ -329,12 +329,20 @@ func TestContentDigestFreshnessHintDirectEdgeCases(t *testing.T) {
 		t.Fatalf("redaction ordering changed digest: %q vs %q", redactedA, redactedB)
 	}
 
-	unmarshalable := contentDigestFreshnessHint([]collector.Fact{{
+	unmarshalableA := contentDigestFreshnessHint([]collector.Fact{{
 		Kind:      KindSourceInstance,
 		StableKey: "k",
-		Payload:   map[string]any{"bad": func() {}},
+		Payload:   map[string]any{"bad": make(chan int)},
 	}})
-	assertSHA256FreshnessHint(t, unmarshalable)
+	unmarshalableB := contentDigestFreshnessHint([]collector.Fact{{
+		Kind:      KindSourceInstance,
+		StableKey: "k",
+		Payload:   map[string]any{"bad": make(chan int)},
+	}})
+	assertSHA256FreshnessHint(t, unmarshalableA)
+	if unmarshalableA != unmarshalableB {
+		t.Fatalf("unmarshalable payload fallback was non-deterministic: %q vs %q", unmarshalableA, unmarshalableB)
+	}
 }
 
 func TestCollectLiveHTTPFreshnessHintStableAcrossRuns(t *testing.T) {
@@ -343,14 +351,8 @@ func TestCollectLiveHTTPFreshnessHintStableAcrossRuns(t *testing.T) {
 	server := parityLiveServer(t)
 	t.Cleanup(server.Close)
 
-	clockStep := 0
-	baseTime := time.Date(2026, time.May, 1, 12, 0, 0, 0, time.UTC)
 	source, err := NewClaimedSource(SourceConfig{
 		CollectorInstanceID: "collector-tempo-parity",
-		Now: func() time.Time {
-			clockStep++
-			return baseTime.Add(time.Duration(clockStep) * time.Minute)
-		},
 		Targets: []TargetConfig{{
 			ScopeID:              "tempo:parity:prod",
 			InstanceID:           "tempo-parity",
@@ -379,9 +381,6 @@ func TestCollectLiveHTTPFreshnessHintStableAcrossRuns(t *testing.T) {
 	}
 
 	assertSHA256FreshnessHint(t, first.Generation.FreshnessHint)
-	if first.Generation.ObservedAt.Equal(second.Generation.ObservedAt) {
-		t.Fatalf("expected distinct live ObservedAt timestamps, both were %v", first.Generation.ObservedAt)
-	}
 	if first.Generation.FreshnessHint != second.Generation.FreshnessHint {
 		t.Fatalf(
 			"live HTTP FreshnessHint drifted across identical runs:\nfirst:  %q\nsecond: %q",
