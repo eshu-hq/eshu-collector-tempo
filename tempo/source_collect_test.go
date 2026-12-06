@@ -184,9 +184,7 @@ func TestCollectEmitsValidatorCleanResult(t *testing.T) {
 	if got.Generation.ID != "tempo:8867:prod:1" {
 		t.Errorf("Generation.ID = %q, want claim generation", got.Generation.ID)
 	}
-	if got.Generation.FreshnessHint != "tempo_observed_metadata" {
-		t.Errorf("FreshnessHint = %q, want tempo_observed_metadata", got.Generation.FreshnessHint)
-	}
+	assertSHA256FreshnessHint(t, got.Generation.FreshnessHint)
 	for _, fact := range got.Facts {
 		if fact.SourceRef.ScopeID != "tempo:parity:prod" {
 			t.Errorf("fact %q scope = %q, want tempo:parity:prod", fact.Kind, fact.SourceRef.ScopeID)

@@ -172,7 +172,7 @@ func (s *ClaimedSource) result(
 		Generation: collector.Generation{
 			ID:            claim.GenerationID,
 			ObservedAt:    observedAt,
-			FreshnessHint: "tempo_observed_metadata",
+			FreshnessHint: contentDigestFreshnessHint(facts),
 		},
 		Facts:    facts,
 		Statuses: statuses,

@@ -145,6 +145,9 @@ func TestHandleServesOneValidatorCleanResult(t *testing.T) {
 	if result.Claim.InstanceID != "tempo-primary" {
 		t.Fatalf("echoed InstanceID = %q, want tempo-primary", result.Claim.InstanceID)
 	}
+	if !strings.HasPrefix(result.Generation.FreshnessHint, "sha256:") || len(result.Generation.FreshnessHint) != len("sha256:")+64 {
+		t.Fatalf("FreshnessHint = %q, want sha256:<64 hex>", result.Generation.FreshnessHint)
+	}
 	validateFullResult(t, result)
 }
 
@@ -319,5 +322,58 @@ func TestRequestRoundTrip(t *testing.T) {
 	}
 	if request.Claim.WorkItemID != "work-1" {
 		t.Fatalf("WorkItemID = %q, want work-1", request.Claim.WorkItemID)
+	}
+}
+
+// TestHandleFreshnessHintStableAcrossRunsAndSensitiveToChanges proves the
+// top-level Handler emits a deterministic SHA-256 FreshnessHint that stays
+// stable across different run timestamps and generation IDs, and changes when
+// Tempo metadata changes.
+func TestHandleFreshnessHintStableAcrossRunsAndSensitiveToChanges(t *testing.T) {
+	t.Parallel()
+
+	env := map[string]string{"TEMPO_TOKEN": "token-value"}
+	firstSnap := fixtureSnapshot()
+	firstSnap.ObservedAt = time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC)
+
+	secondSnap := fixtureSnapshot()
+	secondSnap.ObservedAt = time.Date(2026, 10, 1, 12, 15, 0, 0, time.UTC)
+
+	changedSnap := fixtureSnapshot()
+	changedSnap.ObservedAt = secondSnap.ObservedAt
+	changedSnap.Signals[0].TagValueHashes = []string{"recorded-a", "recorded-c"}
+
+	firstClaim := testClaim()
+	secondClaim := testClaim()
+	secondClaim.GenerationID = "tempo:generation-10"
+
+	first := testHandler(env, firstSnap).Handle(context.Background(), Request{
+		ProtocolVersion: sdk.ProtocolVersionV1Alpha1,
+		Claim:           firstClaim,
+		Contract:        Contract(),
+		Config:          testConfig(t),
+	})
+	second := testHandler(env, secondSnap).Handle(context.Background(), Request{
+		ProtocolVersion: sdk.ProtocolVersionV1Alpha1,
+		Claim:           secondClaim,
+		Contract:        Contract(),
+		Config:          testConfig(t),
+	})
+	changed := testHandler(env, changedSnap).Handle(context.Background(), Request{
+		ProtocolVersion: sdk.ProtocolVersionV1Alpha1,
+		Claim:           secondClaim,
+		Contract:        Contract(),
+		Config:          testConfig(t),
+	})
+
+	if first.Generation.FreshnessHint != second.Generation.FreshnessHint {
+		t.Fatalf(
+			"FreshnessHint drifted across identical runs: %q vs %q",
+			first.Generation.FreshnessHint,
+			second.Generation.FreshnessHint,
+		)
+	}
+	if first.Generation.FreshnessHint == changed.Generation.FreshnessHint {
+		t.Fatalf("FreshnessHint did not change after metadata mutation: still %q", first.Generation.FreshnessHint)
 	}
 }
