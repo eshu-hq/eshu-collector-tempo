@@ -18,4 +18,4 @@ The host hands over one claim (one bounded unit of work) at a time and owns clai
 
 ## Boundaries
 
-It never writes to Tempo or persists traces, holds no Postgres, graph, queue, or lease handle, and never imports Eshu core internals. There is no rules read here, unlike some siblings: tag and allowlisted tag-value reads run every claim, the `/api/echo` freshness probe runs when enabled, and optional TraceQL metrics queries (`/api/metrics/query` with fallback to `/api/metrics/query_range`) run when `collect_service_graph` is enabled.
+It never writes to Tempo or persists traces, holds no Postgres, graph, queue, or lease handle, and never imports Eshu core internals. There is no rules read here, unlike some siblings: tag and allowlisted tag-value reads run every claim, the `/api/echo` freshness probe runs when enabled, and optional TraceQL metrics queries (`/api/metrics/query` with fallback to `/api/metrics/query_range`) run when `service_graph_enabled` is enabled.
