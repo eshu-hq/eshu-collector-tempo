@@ -17,7 +17,7 @@ In words: Tempo answers a few tag questions, this collector tidies the answers i
 
 Yes, if Eshu needs live evidence about trace tag coverage, like which services a Tempo target has actually seen lately.
 
-No, if you're hoping to fetch traces for a person, run TraceQL searches, or stand in for Tempo. This collector reads tag metadata only, and it never writes to Tempo.
+No, if you're hoping to fetch traces for a person, run TraceQL trace searches, or stand in for Tempo. This collector reads tag metadata and, when `service_graph_enabled` is set, aggregate TraceQL metrics for service-graph edges. It never fetches spans and never writes to Tempo.
 
 ## Trying it in a minute
 
@@ -48,7 +48,7 @@ You'll also bump into [config.example.yaml](config.example.yaml), [manifest.yaml
 
 ## The short version of the contract
 
-Tags in, fingerprints out. You'll learn which trace tags and services a Tempo target serves, without a single span or raw trace ID landing in a fact. If part of the read comes up short, the result says partial and tells you why. That's the whole deal, and it keeps trace evidence safe to store next to everything else Eshu knows.
+Allowlisted structural tags in plaintext, everything else out. You'll learn which services, namespaces, and Kubernetes workloads a Tempo target serves (from an allowlist such as `service.name` and `k8s.deployment.name`), plus optional service-to-service call edges, without a single span, exemplar, or raw trace ID landing in a fact. The collector emits four kinds: `observability.source_instance`, `observability.observed_trace_signal`, `observability.service_graph_edge`, and `observability.coverage_warning`. If part of the read comes up short, the result says partial and tells you why.
 
 Manifest version today is `0.1.3` for collector kind `tempo`.
 Exact SDK pins and the release flow sit in [docs/guides/operations.md](docs/guides/operations.md).
