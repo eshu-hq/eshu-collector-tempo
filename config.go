@@ -26,11 +26,8 @@ const (
 // tenant_id_env credential indirection, and the same fail-closed credential
 // rules. The token stays optional: an empty token_env means unauthenticated
 // Tempo, while a named-but-unset variable fails closed before any provider
-// contact. stale_after is accepted and validated for activation parity but is
-// core-owned and never reaches the producer: the extracted TargetConfig
-// carries no StaleAfter field (see the satellite README, "Boundaries").
-// provider carries the host-passed per-target provider key: the host always
-// sends "tempo" here, and anything else fails closed as a typo.
+// contact. provider carries the host-passed per-target provider key: the host
+// always sends "tempo" here, and anything else fails closed as a typo.
 type targetJSON struct {
 	Provider              string   `json:"provider"`
 	ScopeID               string   `json:"scope_id"`
@@ -41,6 +38,7 @@ type targetJSON struct {
 	TenantID              string   `json:"tenant_id"`
 	TenantIDEnv           string   `json:"tenant_id_env"`
 	ResourceLimit         int      `json:"resource_limit"`
+	AllowedTags           []string `json:"allowed_tags"`
 	TagValueNames         []string `json:"tag_value_names"`
 	MaxTagValuesPerTag    int      `json:"max_tag_values_per_tag"`
 	StaleAfter            string   `json:"stale_after"`
@@ -48,6 +46,7 @@ type targetJSON struct {
 	DeclaredIDs           []string `json:"declared_ids"`
 	ObservedOnlyHint      bool     `json:"observed_only_hint"`
 	FreshnessProbeEnabled bool     `json:"freshness_probe_enabled"`
+	ServiceGraphEnabled   bool     `json:"service_graph_enabled"`
 	Lookback              string   `json:"lookback"`
 }
 
@@ -118,9 +117,7 @@ func parseSettings(config map[string]any, getenv func(string) string) (settings,
 // mapTarget resolves one configured target against the process environment,
 // mirroring the in-tree claimed runtime mapping. An empty token_env means
 // unauthenticated Tempo; a named-but-unset variable fails closed. tenant_id
-// is overridden by tenant_id_env when the latter names a set variable. The
-// parsed stale_after is validated and dropped: freshness windowing stays
-// core-owned and the producer TargetConfig carries no such field. A
+// is overridden by tenant_id_env when the latter names a set variable. A
 // non-empty provider must name tempo.
 func mapTarget(target targetJSON, getenv func(string) string) (tempo.TargetConfig, error) {
 	if provider := strings.TrimSpace(target.Provider); provider != "" && provider != tempo.ProviderTempo {
@@ -134,7 +131,8 @@ func mapTarget(target targetJSON, getenv func(string) string) (tempo.TargetConfi
 	if err != nil {
 		return tempo.TargetConfig{}, err
 	}
-	if _, err := parseOptionalDuration(target.StaleAfter, "stale_after"); err != nil {
+	staleAfter, err := parseOptionalDuration(target.StaleAfter, "stale_after")
+	if err != nil {
 		return tempo.TargetConfig{}, err
 	}
 	lookback, err := parseOptionalDuration(target.Lookback, "lookback")
@@ -149,12 +147,15 @@ func mapTarget(target targetJSON, getenv func(string) string) (tempo.TargetConfi
 		Token:                token,
 		TenantID:             tenantID,
 		ResourceLimit:        target.ResourceLimit,
+		AllowedTags:          cleanStrings(target.AllowedTags),
 		TagValueNames:        cleanStrings(target.TagValueNames),
 		MaxTagValuesPerTag:   target.MaxTagValuesPerTag,
+		StaleAfter:           staleAfter,
 		Enabled:              target.Enabled,
 		DeclaredIDs:          stringSet(target.DeclaredIDs),
 		ObservedOnlyHint:     target.ObservedOnlyHint,
 		FreshnessProbeEnable: target.FreshnessProbeEnabled,
+		ServiceGraphEnabled:  target.ServiceGraphEnabled,
 		Lookback:             lookback,
 	}, nil
 }

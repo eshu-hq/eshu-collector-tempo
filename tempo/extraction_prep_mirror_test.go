@@ -102,6 +102,7 @@ func TestExtractionPrepAllKindsAdmitAtV1(t *testing.T) {
 		KindSourceInstance,
 		KindObservedTraceSignal,
 		KindCoverageWarning,
+		KindServiceGraphEdge,
 	}
 	for _, kind := range kinds {
 		version, ok := SchemaVersionForKind(kind)

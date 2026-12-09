@@ -17,15 +17,17 @@ One favor to ask before the tables: pick scope and instance IDs like you mean it
 | `targets[].token_env` | Optional. Names the environment variable holding the token. Empty means unauthenticated Tempo, which is a legit setup. |
 | `targets[].tenant_id` | Optional literal tenant ID. |
 | `targets[].tenant_id_env` | Optional. Names the environment variable holding the tenant ID, and wins over `tenant_id` when both are set. |
-| `targets[].resource_limit` | Bound on records read per target. The example uses `50`. |
-| `targets[].tag_value_names` | Tags whose values get read. The example lists `resource.service.name`, a solid first pick. |
-| `targets[].max_tag_values_per_tag` | Cap per tag, `20` in the example, so one busy tag can't eat the whole claim. |
-| `targets[].stale_after` | Accepted and validated for parity with sibling collectors, but core owns freshness here and the producer ignores the value. Don't expect it to change behavior. |
+| `targets[].resource_limit` | Bound on records read per target (up to `10000`). The example uses `50`. |
+| `targets[].allowed_tags` | Optional allowlist of structural resource tags emitted in plaintext. Defaults to `service.name`, `service.namespace`, `deployment.environment`, `k8s.namespace.name`, `k8s.deployment.name`, and `k8s.cluster.name`. |
+| `targets[].tag_value_names` | Optional subset of allowlisted tags whose values get read; non-allowlisted names are ignored. When omitted, all discovered allowlisted tags are queried. |
+| `targets[].max_tag_values_per_tag` | Cap per tag, `20` in the example (up to `1000`), so one busy tag can't eat the whole claim. |
+| `targets[].stale_after` | Optional duration threshold for evaluating observation staleness (`stale` warning and freshness state when exceeded). |
 | `targets[].enabled` | Disabled targets aren't served. |
 | `targets[].declared_ids` | IDs you declare elsewhere, used as declared-vs-observed comparison hints for core. |
 | `targets[].observed_only_hint` | Companion hint for that same core-owned comparison. |
-| `targets[].freshness_probe_enabled` | Also call `GET /api/echo` as a freshness probe alongside the tag reads. |
-| `targets[].lookback` | The tag-search window. The example uses `1h`. |
+| `targets[].freshness_probe_enabled` | Also call `GET /api/echo` and emit a `freshness_probe` trace signal alongside the tag reads. |
+| `targets[].service_graph_enabled` | Query Tempo TraceQL metrics (`/api/metrics/query` with `/api/metrics/query_range` fallback) to emit `observability.service_graph_edge` facts, degrading cleanly with an `unsupported` warning when disabled/unsupported. |
+| `targets[].lookback` | The tag-search and service-graph aggregation window. The example uses `1h`. |
 
 ## Limits settings
 

@@ -22,6 +22,7 @@ func TestWarningOutcomeMapsEveryReason(t *testing.T) {
 		{"manual provider resource", WarningManualProviderResource, OutcomeObserved},
 		{"stale", WarningStale, OutcomeStale},
 		{"high cardinality", WarningHighCardinality, OutcomeRejected},
+		{"truncated", WarningTruncated, OutcomePartial},
 		{"blank defaults to partial", "", OutcomePartial},
 		{"unknown defaults to partial", "rate_limited", OutcomePartial},
 	} {

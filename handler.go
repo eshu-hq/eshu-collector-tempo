@@ -62,7 +62,7 @@ func (h Handler) Handle(ctx context.Context, request Request) sdk.Result {
 	parsed, err := parseSettings(request.Config, h.getenv)
 	if err != nil {
 		h.logLine(claim, FailureInvalidConfig, "")
-		return terminalResult(claim, started, FailureInvalidConfig)
+		return terminalResult(claim, started, h.now().Sub(started), FailureInvalidConfig)
 	}
 	source, err := tempo.NewClaimedSource(tempo.SourceConfig{
 		CollectorInstanceID: claim.InstanceID,
@@ -72,32 +72,32 @@ func (h Handler) Handle(ctx context.Context, request Request) sdk.Result {
 	})
 	if err != nil {
 		h.logLine(claim, FailureInvalidConfig, "")
-		return terminalResult(claim, started, FailureInvalidConfig)
+		return terminalResult(claim, started, h.now().Sub(started), FailureInvalidConfig)
 	}
 	result, err := source.Collect(ctx, claim)
 	if err == nil {
 		encoded, marshalErr := json.Marshal(result)
 		if marshalErr != nil {
 			h.logLine(claim, FailureInvalidEvidence, "")
-			return terminalResult(claim, started, FailureInvalidEvidence)
+			return terminalResult(claim, started, h.now().Sub(started), FailureInvalidEvidence)
 		}
 		if len(encoded) > parsed.maxResultBytes {
 			h.logLine(claim, FailureResultTooLarge, "")
-			return terminalResult(claim, started, FailureResultTooLarge)
+			return terminalResult(claim, started, h.now().Sub(started), FailureResultTooLarge)
 		}
 		return result
 	}
 	var providerFailure transport.ProviderFailure
 	if errors.As(err, &providerFailure) {
 		h.logLine(claim, providerFailure.FailureClass(), providerFailure.FailureOperation())
-		return providerResult(claim, started, providerFailure)
+		return providerResult(claim, started, h.now().Sub(started), providerFailure)
 	}
 	if isDeadlineExceeded(err) {
 		h.logLine(claim, FailureClaimDeadline, "")
-		return failureResult(claim, started, FailureClaimDeadline, false, 0)
+		return failureResult(claim, started, h.now().Sub(started), FailureClaimDeadline, false, 0)
 	}
 	h.logLine(claim, FailureInvalidEvidence, "")
-	return terminalResult(claim, started, FailureInvalidEvidence)
+	return terminalResult(claim, started, h.now().Sub(started), FailureInvalidEvidence)
 }
 
 // logLine writes one bounded diagnostic line: the claim identity the host

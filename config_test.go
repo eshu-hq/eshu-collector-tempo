@@ -4,8 +4,10 @@
 package collector
 
 import (
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
 )
@@ -112,20 +114,34 @@ func TestParseSettingsResolvesTenantIDEnv(t *testing.T) {
 	}
 }
 
-// TestParseSettingsAcceptsCoreOwnedStaleAfter proves stale_after is accepted
-// for activation parity and validated, but never reaches the producer: the
-// extracted TargetConfig carries no such field because freshness windowing
-// stays core-owned.
+// TestParseSettingsWiresStaleAfterAndNewOptions proves stale_after,
+// allowed_tags, service_graph_enabled, and resource_limit > 500 parse and
+// wire into tempo.TargetConfig while negative stale_after still fails closed.
 func TestParseSettingsAcceptsCoreOwnedStaleAfter(t *testing.T) {
 	t.Parallel()
 
 	target := validTarget()
 	target["stale_after"] = "30m"
+	target["allowed_tags"] = []any{"service.name", "deployment.environment"}
+	target["service_graph_enabled"] = true
+	target["resource_limit"] = float64(1000)
 	parsed := parseConfig(t, map[string]any{
 		"targets": []any{target},
 	}, map[string]string{"TEMPO_TOKEN": "token-value"})
 	if len(parsed.targets) != 1 {
 		t.Fatalf("targets = %d, want 1", len(parsed.targets))
+	}
+	if parsed.targets[0].StaleAfter != 30*time.Minute {
+		t.Fatalf("StaleAfter = %v, want 30m", parsed.targets[0].StaleAfter)
+	}
+	if !slices.Equal(parsed.targets[0].AllowedTags, []string{"service.name", "deployment.environment"}) {
+		t.Fatalf("AllowedTags = %v, want [service.name deployment.environment]", parsed.targets[0].AllowedTags)
+	}
+	if !parsed.targets[0].ServiceGraphEnabled {
+		t.Fatal("ServiceGraphEnabled = false, want true")
+	}
+	if parsed.targets[0].ResourceLimit != 1000 {
+		t.Fatalf("ResourceLimit = %d, want 1000", parsed.targets[0].ResourceLimit)
 	}
 
 	bad := validTarget()

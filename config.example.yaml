@@ -46,16 +46,23 @@ config:
       tenant_id: ""
       tenant_id_env: TEMPO_TENANT_ID
       resource_limit: 50
+      allowed_tags:
+        - service.name
+        - service.namespace
+        - deployment.environment
+        - k8s.namespace.name
+        - k8s.deployment.name
+        - k8s.cluster.name
       tag_value_names:
         - resource.service.name
       max_tag_values_per_tag: 20
-      # stale_after is accepted for activation parity and validated, but it
-      # is core-owned: the producer carries no such field and ignores it.
+      # stale_after evaluates observation staleness when set (e.g. "30m").
       stale_after: ""
       enabled: true
       declared_ids: []
       observed_only_hint: false
       freshness_probe_enabled: true
+      service_graph_enabled: false
       lookback: 1h
   # limits carries the shared host-level limits stanza. The host enforces
   # claim budgets; the satellite consumes maxResultBytes so its own

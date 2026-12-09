@@ -239,6 +239,7 @@ func TestManifestMatchesContract(t *testing.T) {
 		"observability.source_instance",
 		"observability.observed_trace_signal",
 		"observability.coverage_warning",
+		"observability.service_graph_edge",
 	}
 	if !reflect.DeepEqual(FactKinds(), wantOrderedKinds) {
 		t.Fatalf("FactKinds() = %v, want exactly %v", FactKinds(), wantOrderedKinds)

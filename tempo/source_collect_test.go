@@ -140,6 +140,7 @@ func grantContract() collector.Contract {
 			declare(KindSourceInstance),
 			declare(KindObservedTraceSignal),
 			declare(KindCoverageWarning),
+			declare(KindServiceGraphEdge),
 		},
 	}
 }

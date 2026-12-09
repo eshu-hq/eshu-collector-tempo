@@ -29,7 +29,7 @@ func TestCollectTagsFailureCarriesEndpointToken(t *testing.T) {
 		t.Fatalf("NewHTTPClient() error = %v, want nil", err)
 	}
 	result := CollectionResult{ObservedAt: time.Date(2026, time.June, 1, 12, 0, 0, 0, time.UTC)}
-	_, err = client.collectTags(t.Context(), TargetConfig{InstanceID: "tempo-main"}, &result)
+	_, _, err = client.collectTags(t.Context(), TargetConfig{InstanceID: "tempo-main"}, &result)
 	if err == nil {
 		t.Fatal("collectTags() error = nil, want provider failure")
 	}

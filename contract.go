@@ -32,6 +32,9 @@ const (
 	FactKindObservedTraceSignal = tempo.KindObservedTraceSignal
 	// FactKindCoverageWarning identifies one source-local coverage warning.
 	FactKindCoverageWarning = tempo.KindCoverageWarning
+	// FactKindServiceGraphEdge identifies one runtime service-to-service call
+	// edge derived from Tempo TraceQL metrics.
+	FactKindServiceGraphEdge = tempo.KindServiceGraphEdge
 	// ProducerID is the first-party producer identity. Production grants are
 	// issued by core and enforced by the host; the satellite carries no
 	// grant material.
@@ -45,6 +48,7 @@ func FactKinds() []string {
 		FactKindSourceInstance,
 		FactKindObservedTraceSignal,
 		FactKindCoverageWarning,
+		FactKindServiceGraphEdge,
 	}
 }
 

@@ -4,6 +4,7 @@
 package tempo
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -18,8 +19,9 @@ func TestFingerprintRefusesBlankInput(t *testing.T) {
 			t.Fatalf("fingerprint(%q) = %q, want empty", value, got)
 		}
 	}
-	if got := fingerprint("checkout-prod"); len(got) != 64 {
-		t.Fatalf("fingerprint(live value) has length %d, want 64 hex digits", len(got))
+	got := fingerprint("checkout-prod")
+	if !strings.HasPrefix(got, "sha256:") || len(got) != len("sha256:")+64 {
+		t.Fatalf("fingerprint(live value) = %q, want sha256:<64 hex digits>", got)
 	}
 }
 

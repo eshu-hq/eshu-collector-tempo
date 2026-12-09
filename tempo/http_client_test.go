@@ -79,17 +79,29 @@ func TestHTTPClientCollectsBoundedTempoMetadata(t *testing.T) {
 	if result.Source.TenantFingerprint == "tenant-secret-prod" {
 		t.Fatal("tenant fingerprint leaked raw tenant")
 	}
-	if len(result.Signals) != 2 {
-		t.Fatalf("len(Signals) = %d, want tag set and tag-value signal", len(result.Signals))
+	if len(result.Signals) != 4 {
+		t.Fatalf("len(Signals) = %d, want freshness probe, 2 scoped tag sets, and tag-value signal", len(result.Signals))
 	}
-	if got := result.Signals[0].TagKeys; !slices.Equal(got, []string{"deployment.environment", "http.method", "service.name"}) {
-		t.Fatalf("tag keys = %#v", got)
+	if result.Signals[0].SignalKind != SignalKindFreshnessProbe {
+		t.Fatalf("Signals[0].SignalKind = %q, want %q", result.Signals[0].SignalKind, SignalKindFreshnessProbe)
 	}
-	if got := result.Signals[1].TagValueCount; got != 2 {
+	if result.Signals[1].TagScope != "resource" || !slices.Equal(result.Signals[1].TagKeys, []string{"deployment.environment", "service.name"}) {
+		t.Fatalf("resource tag set = %#v", result.Signals[1])
+	}
+	if result.Signals[2].TagScope != "span" || !slices.Equal(result.Signals[2].TagKeys, []string{"http.method"}) {
+		t.Fatalf("span tag set = %#v", result.Signals[2])
+	}
+	tagValSignal := result.Signals[3]
+	if got := tagValSignal.TagValueCount; got != 2 {
 		t.Fatalf("service tag value count = %d, want duplicate values deduped to 2", got)
 	}
-	if got := len(result.Signals[1].TagValueHashes); got != 2 {
+	if got := len(tagValSignal.TagValueHashes); got != 2 {
 		t.Fatalf("tag value hashes = %d, want 2", got)
+	}
+	if len(tagValSignal.DiscoveredTagValues) != 1 ||
+		tagValSignal.DiscoveredTagValues[0].Name != "service.name" ||
+		!slices.Equal(tagValSignal.DiscoveredTagValues[0].Values, []string{"billing-prod", "checkout-prod"}) {
+		t.Fatalf("DiscoveredTagValues = %#v, want allowlisted plaintext service.name values", tagValSignal.DiscoveredTagValues)
 	}
 	for _, signal := range result.Signals {
 		if signal.ManuallyCreated != true {
@@ -101,8 +113,7 @@ func TestHTTPClientCollectsBoundedTempoMetadata(t *testing.T) {
 	}
 	assertRequestWindowIsRecent(t, requests, before)
 	assertNoRawQueryParam(t, requests, "q")
-	assertPayloadOmitsString(t, map[string]any{"result": result}, "checkout-prod")
-	assertPayloadOmitsString(t, map[string]any{"result": result}, "billing-prod")
+	assertPayloadOmitsString(t, map[string]any{"result": result}, "tenant-secret-prod")
 }
 
 func TestHTTPClientRejectsHighCardinalityTagValues(t *testing.T) {
@@ -148,8 +159,14 @@ func TestHTTPClientRejectsHighCardinalityTagValues(t *testing.T) {
 	if got := len(result.Signals[1].TagValueHashes); got != 0 {
 		t.Fatalf("tag hashes = %d, want none for high-cardinality values", got)
 	}
-	if len(result.Warnings) != 1 || result.Warnings[0].Reason != WarningHighCardinality {
-		t.Fatalf("warnings = %#v, want high-cardinality warning", result.Warnings)
+	if got := len(result.Signals[1].DiscoveredTagValues); got != 0 {
+		t.Fatalf("DiscoveredTagValues = %#v, want none for high-cardinality values", result.Signals[1].DiscoveredTagValues)
+	}
+	if !result.Stats.Partial || !result.Stats.Truncated {
+		t.Fatalf("stats = %+v, want Partial=true and Truncated=true on high-cardinality rejection", result.Stats)
+	}
+	if len(result.Warnings) != 2 || result.Warnings[0].Reason != WarningHighCardinality || result.Warnings[1].Reason != WarningTruncated {
+		t.Fatalf("warnings = %#v, want high-cardinality and truncated warnings", result.Warnings)
 	}
 }
 
@@ -186,7 +203,7 @@ func TestHTTPClientDeduplicatesRepeatedTagScopeResponses(t *testing.T) {
 	}
 }
 
-func TestHTTPClientReturnsProviderFailureAfterRateLimitRetries(t *testing.T) {
+func TestHTTPClientReturnsPartialResultAfterRateLimitRetries(t *testing.T) {
 	t.Parallel()
 
 	var attempts int
@@ -205,12 +222,11 @@ func TestHTTPClientReturnsProviderFailureAfterRateLimitRetries(t *testing.T) {
 		InstanceID: "tempo-main",
 		BaseURL:    server.URL,
 	})
-	if err == nil {
-		t.Fatalf("CollectObservedMetadata() error = nil, want rate-limited provider failure")
+	if err != nil {
+		t.Fatalf("CollectObservedMetadata() error = %v, want partial result on HTTP 429", err)
 	}
-	failure := classifiedProviderFailure(err)
-	if got := failure.FailureClass(); got != FailureRateLimited {
-		t.Fatalf("FailureClass = %q, want %q", got, FailureRateLimited)
+	if !result.Stats.Partial {
+		t.Fatal("Partial = false, want true after HTTP 429")
 	}
 	if attempts != maxHTTPRetries+1 {
 		t.Fatalf("attempts = %d, want %d", attempts, maxHTTPRetries+1)
@@ -218,9 +234,13 @@ func TestHTTPClientReturnsProviderFailureAfterRateLimitRetries(t *testing.T) {
 	if result.Stats.RateLimits != maxHTTPRetries+1 {
 		t.Fatalf("RateLimits = %d, want attempts counted", result.Stats.RateLimits)
 	}
-	if err.Error() == "rate limited tenant-secret-prod" {
-		t.Fatalf("provider error leaked response body")
+	if result.Stats.Retries != maxHTTPRetries {
+		t.Fatalf("Retries = %d, want %d", result.Stats.Retries, maxHTTPRetries)
 	}
+	if len(result.Warnings) != 1 || result.Warnings[0].Reason != WarningRateLimited {
+		t.Fatalf("warnings = %#v, want one rate_limited warning", result.Warnings)
+	}
+	assertPayloadOmitsString(t, result, "tenant-secret-prod")
 }
 
 func TestHTTPClientDegradesPermissionHiddenTags(t *testing.T) {

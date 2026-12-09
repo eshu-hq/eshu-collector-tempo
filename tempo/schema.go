@@ -34,10 +34,15 @@ const KindObservedTraceSignal = factschema.FactKindObservabilityObservedTraceSig
 // KindCoverageWarning identifies source-local coverage warnings.
 const KindCoverageWarning = factschema.FactKindObservabilityCoverageWarning
 
+// KindServiceGraphEdge identifies runtime service-to-service call edges
+// observed from Tempo TraceQL metrics.
+const KindServiceGraphEdge = factschema.FactKindObservabilityServiceGraphEdge
+
 var emittedKinds = map[string]struct{}{
 	KindSourceInstance:      {},
 	KindObservedTraceSignal: {},
 	KindCoverageWarning:     {},
+	KindServiceGraphEdge:    {},
 }
 
 // SchemaVersionForKind returns the locked schema version for an emitted
