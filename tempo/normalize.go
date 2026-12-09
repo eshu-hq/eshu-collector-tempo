@@ -60,7 +60,7 @@ func normalizeTagCatalog(response tagSearchResponse, target TargetConfig) tagCat
 		if scope == "" {
 			scope = tagScopeFromName(trimmed)
 		}
-		unscoped := unscopedTagName(trimmed)
+		unscoped := unscopedTagNameForScope(trimmed, scope)
 		if unscoped == "" {
 			return
 		}
@@ -104,7 +104,7 @@ func normalizeTagCatalog(response tagSearchResponse, target TargetConfig) tagCat
 		remaining -= len(keys)
 		for _, key := range keys {
 			queryName := key
-			if scope != "" {
+			if scope != "" && scope != "none" {
 				queryName = scope + "." + key
 			}
 			tags = append(tags, discoveredTag{
@@ -197,7 +197,7 @@ func normalizeTagValues(
 	limit := normalizedTagValueLimit(target.MaxTagValuesPerTag)
 	truncated := len(response.TagValues) > limit || count > limit
 	scope := firstNonBlank(tagScope, tagScopeFromName(tagName))
-	unscoped := unscopedTagName(tagName)
+	unscoped := unscopedTagNameForScope(tagName, scope)
 	signal := TraceSignal{
 		ProviderObjectID:   identity,
 		SignalKind:         SignalKindTagValues,
@@ -347,6 +347,17 @@ func tagAvailable(tagName string, available []string) bool {
 		}
 	}
 	return false
+}
+
+func unscopedTagNameForScope(tagName, scope string) string {
+	tagName = strings.TrimPrefix(strings.TrimSpace(tagName), ".")
+	scope = strings.TrimSpace(scope)
+	if scope != "" {
+		if prefix := scope + "."; strings.HasPrefix(tagName, prefix) {
+			return strings.TrimPrefix(tagName, prefix)
+		}
+	}
+	return unscopedTagName(tagName)
 }
 
 func unscopedTagName(tagName string) string {

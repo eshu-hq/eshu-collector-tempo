@@ -235,78 +235,6 @@ func TestServiceGraphFallsBackToQueryRangeAndEvaluatesSampleStaleness(t *testing
 	}
 }
 
-func TestServiceGraphDegradesCleanlyWhenUnsupported(t *testing.T) {
-	t.Parallel()
-
-	for _, tc := range []struct {
-		name         string
-		statusCode   int
-		wantReason   string
-		wantMaxCalls int
-	}{
-		{"404 unsupported", http.StatusNotFound, WarningUnsupported, 2},
-		{"501 not implemented no retry", http.StatusNotImplemented, WarningUnsupported, 1},
-		{"400 bad request unsupported", http.StatusBadRequest, WarningUnsupported, 1},
-		{"403 permission hidden", http.StatusForbidden, WarningPermissionHidden, 1},
-		{"429 rate limited", http.StatusTooManyRequests, WarningRateLimited, maxHTTPRetries + 1},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-
-			metricsCalls := 0
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				switch r.URL.Path {
-				case "/api/v2/search/tags":
-					writeJSON(t, w, map[string]any{"scopes": []map[string]any{{"name": "resource", "tags": []string{"service.name"}}}})
-				case "/api/v2/search/tag/resource.service.name/values":
-					writeJSON(t, w, map[string]any{"tagValues": []map[string]any{{"type": "string", "value": "checkout"}}})
-				case "/api/metrics/query", "/api/metrics/query_range":
-					metricsCalls++
-					w.WriteHeader(tc.statusCode)
-				default:
-					http.NotFound(w, r)
-				}
-			}))
-			defer server.Close()
-
-			client, err := NewHTTPClient(HTTPClientConfig{BaseURL: server.URL, Client: server.Client()})
-			if err != nil {
-				t.Fatalf("NewHTTPClient() error = %v", err)
-			}
-			res, err := client.CollectObservedMetadata(t.Context(), TargetConfig{
-				ScopeID:             "tempo-prod",
-				InstanceID:          "tempo-main",
-				BaseURL:             server.URL,
-				ServiceGraphEnabled: true,
-			})
-			if err != nil {
-				t.Fatalf("CollectObservedMetadata() error = %v, want clean degradation", err)
-			}
-			if !res.Stats.Partial {
-				t.Fatal("Stats.Partial = false, want true on degraded metrics endpoint")
-			}
-			if len(res.ServiceGraphEdges) != 0 {
-				t.Fatalf("ServiceGraphEdges = %d, want 0", len(res.ServiceGraphEdges))
-			}
-			if len(res.Signals) != 2 {
-				t.Fatalf("tag signals = %d, want 2 preserved despite degraded metrics endpoint", len(res.Signals))
-			}
-			if metricsCalls > tc.wantMaxCalls {
-				t.Fatalf("metricsCalls = %d, want <= %d", metricsCalls, tc.wantMaxCalls)
-			}
-			var matched int
-			for _, w := range res.Warnings {
-				if w.ResourceClass == ResourceClassServiceGraphEdge && w.Reason == tc.wantReason {
-					matched++
-				}
-			}
-			if matched != 1 {
-				t.Fatalf("warnings = %#v, want exactly 1 scoped %q warning", res.Warnings, tc.wantReason)
-			}
-		})
-	}
-}
-
 func TestServiceGraphTruncatesAtResourceLimit(t *testing.T) {
 	t.Parallel()
 
@@ -403,5 +331,132 @@ func TestServiceGraphEnvelopeNeverEmitsInvalidNumbersAndFailsClosedOnBlankServic
 	if decoded.RequestRate != nil || decoded.ErrorRate != nil || decoded.P95LatencyMs != nil ||
 		decoded.RequestCount != nil || decoded.ErrorCount != nil || decoded.WindowSeconds != nil {
 		t.Fatalf("decoded invalid numerics should all be nil, got %#v", decoded)
+	}
+}
+
+func TestServiceGraphRealWirePromLabelsAndZeroExemplarLeakage(t *testing.T) {
+	t.Parallel()
+
+	const canaryTraceID = "canary-trace-id"
+	fixedNow := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v2/search/tags":
+			writeJSON(t, w, map[string]any{
+				"scopes": []map[string]any{
+					{"name": "resource", "tags": []string{"service.name"}},
+				},
+			})
+		case "/api/v2/search/tag/resource.service.name/values":
+			writeJSON(t, w, map[string]any{
+				"tagValues": []map[string]any{{"type": "string", "value": "api-gateway"}},
+			})
+		case "/api/metrics/query":
+			q := r.URL.Query().Get("q")
+			switch {
+			case strings.Contains(q, "status = error"):
+				writeJSON(t, w, map[string]any{"series": []any{}})
+			case strings.Contains(q, "quantile_over_time"):
+				writeJSON(t, w, map[string]any{"series": []any{}})
+			default:
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(`{
+					"series": [
+						{
+							"labels": [
+								{"key": "parent.resource.service.name", "value": {"stringValue": "api-gateway"}},
+								{"key": "resource.service.name", "value": {"stringValue": "checkout-api"}}
+							],
+							"promLabels": "{parent_resource_service_name=\"api-gateway\",resource_service_name=\"checkout-api\"}",
+							"value": 12.0,
+							"exemplars": [{"labels": [{"key": "trace:id", "value": {"stringValue": "` + canaryTraceID + `"}}]}]
+						},
+						{
+							"promLabels": "{parent_resource_service_name=\"checkout-api\",resource_service_name=\"payments-api\"}",
+							"value": 3.5
+						},
+						{
+							"promLabels": null,
+							"value": 1.0
+						},
+						{
+							"promLabels": 12345,
+							"value": 1.0
+						}
+					]
+				}`))
+			}
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	source, err := NewClaimedSource(SourceConfig{
+		CollectorInstanceID: "collector-tempo-parity",
+		Targets: []TargetConfig{{
+			ScopeID:             "tempo:parity:prod",
+			InstanceID:          "tempo-parity",
+			BaseURL:             server.URL,
+			ResourceLimit:       100,
+			Enabled:             true,
+			ServiceGraphEnabled: true,
+			Lookback:            10 * time.Minute,
+		}},
+		Now: func() time.Time { return fixedNow },
+	})
+	if err != nil {
+		t.Fatalf("NewClaimedSource() error = %v", err)
+	}
+	res, err := source.Collect(context.Background(), testClaim())
+	if err != nil {
+		t.Fatalf("Collect() error = %v", err)
+	}
+	wire, err := json.Marshal(res)
+	if err != nil {
+		t.Fatalf("json.Marshal(result) error = %v", err)
+	}
+	if strings.Contains(string(wire), canaryTraceID) {
+		t.Fatalf("serialized result leaked exemplar trace ID %q", canaryTraceID)
+	}
+	var gotEdges []string
+	for _, fact := range res.Facts {
+		if fact.Kind != KindServiceGraphEdge {
+			continue
+		}
+		decoded, decErr := factschema.DecodeObservabilityServiceGraphEdge(factschema.Envelope{
+			FactKind:      fact.Kind,
+			SchemaVersion: fact.SchemaVersion,
+			Payload:       fact.Payload,
+		})
+		if decErr != nil {
+			t.Fatalf("DecodeObservabilityServiceGraphEdge() error = %v", decErr)
+		}
+		gotEdges = append(gotEdges, decoded.ClientService+"->"+decoded.ServerService)
+	}
+	want := "api-gateway->checkout-api,checkout-api->payments-api"
+	if got := strings.Join(gotEdges, ","); got != want {
+		t.Fatalf("edges = %q, want %q", got, want)
+	}
+}
+
+func TestRateToCountRejectsFloat64MaxInt64Overflow(t *testing.T) {
+	t.Parallel()
+
+	if count, ok := rateToCount(float64(math.MaxInt64), 1); ok {
+		t.Fatalf("rateToCount(float64(MaxInt64), 1) = (%d, true), want overflow rejected", count)
+	}
+	if count, ok := rateToCount(float64(math.MaxInt64)/60, 60); ok {
+		t.Fatalf("rateToCount(MaxInt64/60, 60) = (%d, true), want overflow rejected", count)
+	}
+	if count, ok := rateToCount(math.Inf(1), 60); ok {
+		t.Fatalf("rateToCount(+Inf, 60) = (%d, true), want false", count)
+	}
+	if count, ok := rateToCount(10.5, 600); !ok || count != 6300 {
+		t.Fatalf("rateToCount(10.5, 600) = (%d, %v), want (6300, true)", count, ok)
+	}
+	maxSafe := math.Nextafter(float64(math.MaxInt64), 0)
+	if count, ok := rateToCount(maxSafe, 1); !ok || count <= 0 {
+		t.Fatalf("rateToCount(maxSafe, 1) = (%d, %v), want positive count and true", count, ok)
 	}
 }

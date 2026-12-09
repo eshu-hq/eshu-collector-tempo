@@ -50,4 +50,4 @@ When present, credentials ride in headers (`Authorization: Bearer` and `X-Scope-
 
 ## Authorization, so you're not surprised
 
-All three kinds are core-owned, and the host refuses them without a live producer grant (core's permission to emit a kind it owns). That enforcement happens host-side at emission. This collector carries no grant material, there's no `grant.example.json` in this repo, and the collect path runs no grant check of its own. If you're hunting for grant config keys here, save yourself the time. They live with the host.
+All four kinds are core-owned, and the host refuses them without a live producer grant (core's permission to emit a kind it owns). That enforcement happens host-side at emission. This collector carries no grant material, there's no `grant.example.json` in this repo, and the collect path runs no grant check of its own. If you're hunting for grant config keys here, save yourself the time. They live with the host.

@@ -327,6 +327,88 @@ func TestNewHTTPClientRejectsUnsafeBaseURL(t *testing.T) {
 	}
 }
 
+func TestHTTPClientCollectsNoneAndCustomScopeTagValues(t *testing.T) {
+	t.Parallel()
+
+	var requestedPaths []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requestedPaths = append(requestedPaths, r.URL.Path)
+		switch r.URL.Path {
+		case "/api/v2/search/tags":
+			writeJSON(t, w, map[string]any{
+				"scopes": []map[string]any{
+					{"name": "none", "tags": []string{"service.name"}},
+					{"name": "scope", "tags": []string{"deployment.environment"}},
+				},
+			})
+		case "/api/v2/search/tag/service.name/values":
+			writeJSON(t, w, map[string]any{
+				"tagValues": []map[string]any{
+					{"type": "string", "value": "checkout-api"},
+					{"type": "string", "value": "payments-api"},
+				},
+			})
+		case "/api/v2/search/tag/scope.deployment.environment/values":
+			writeJSON(t, w, map[string]any{
+				"tagValues": []map[string]any{
+					{"type": "string", "value": "production"},
+				},
+			})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	client, err := NewHTTPClient(HTTPClientConfig{BaseURL: server.URL, Client: server.Client()})
+	if err != nil {
+		t.Fatalf("NewHTTPClient() error = %v", err)
+	}
+	res, err := client.CollectObservedMetadata(t.Context(), TargetConfig{
+		ScopeID:    "tempo-prod",
+		InstanceID: "tempo-main",
+		BaseURL:    server.URL,
+	})
+	if err != nil {
+		t.Fatalf("CollectObservedMetadata() error = %v", err)
+	}
+	if !slices.Contains(requestedPaths, "/api/v2/search/tag/service.name/values") {
+		t.Fatalf("requestedPaths = %v, want /api/v2/search/tag/service.name/values (not none.service.name)", requestedPaths)
+	}
+	var foundNone, foundCustom bool
+	for _, sig := range res.Signals {
+		if sig.SignalKind != SignalKindTagValues {
+			continue
+		}
+		switch sig.TagName {
+		case "service.name":
+			foundNone = true
+			if sig.TagScope != "none" {
+				t.Fatalf("service.name TagScope = %q, want none", sig.TagScope)
+			}
+			if len(sig.DiscoveredTagValues) != 1 || sig.DiscoveredTagValues[0].Name != "service.name" ||
+				!slices.Equal(sig.DiscoveredTagValues[0].Values, []string{"checkout-api", "payments-api"}) {
+				t.Fatalf("none-scope DiscoveredTagValues = %#v, want plaintext service.name values", sig.DiscoveredTagValues)
+			}
+		case "scope.deployment.environment":
+			foundCustom = true
+			if sig.TagScope != "scope" {
+				t.Fatalf("scope.deployment.environment TagScope = %q, want scope", sig.TagScope)
+			}
+			if len(sig.DiscoveredTagValues) != 1 || sig.DiscoveredTagValues[0].Name != "deployment.environment" ||
+				!slices.Equal(sig.DiscoveredTagValues[0].Values, []string{"production"}) {
+				t.Fatalf("custom-scope DiscoveredTagValues = %#v, want plaintext deployment.environment", sig.DiscoveredTagValues)
+			}
+			if sig.DeploymentEnvironment != "production" || sig.ResourceTags["deployment.environment"] != "production" {
+				t.Fatalf("custom-scope scalar/ResourceTags = (%q, %#v), want production", sig.DeploymentEnvironment, sig.ResourceTags)
+			}
+		}
+	}
+	if !foundNone || !foundCustom {
+		t.Fatalf("foundNone=%v foundCustom=%v, want both emitted (signals=%#v)", foundNone, foundCustom, res.Signals)
+	}
+}
+
 func writeJSON(t *testing.T, w http.ResponseWriter, value any) {
 	t.Helper()
 	w.Header().Set("Content-Type", "application/json")

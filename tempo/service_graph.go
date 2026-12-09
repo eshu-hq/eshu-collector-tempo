@@ -28,10 +28,10 @@ type traceQLMetricsResponse struct {
 }
 
 type traceQLMetricSeries struct {
-	Labels     []traceQLLabel    `json:"labels"`
-	PromLabels map[string]string `json:"promLabels"`
-	Value      *float64          `json:"value"`
-	Samples    []traceQLSample   `json:"samples"`
+	Labels     []traceQLLabel  `json:"labels"`
+	PromLabels json.RawMessage `json:"promLabels"`
+	Value      *float64        `json:"value"`
+	Samples    []traceQLSample `json:"samples"`
 }
 
 type traceQLLabel struct {
@@ -69,18 +69,17 @@ func (c HTTPClient) collectServiceGraph(
 		return nil
 	}
 	endpoint := metricsQueryEndpoint
-	reqResp, outcome, err := c.fetchMetricsQuery(ctx, target, endpoint, serviceGraphRequestRateQuery, result)
+	reqResp, outcome, err := c.fetchMetricsQuery(ctx, target, endpoint, serviceGraphRequestRateQuery, true, result)
 	if err != nil {
 		return err
 	}
 	if outcome == metricsQueryTryRange {
 		endpoint = metricsQueryRangeEndpoint
-		reqResp, outcome, err = c.fetchMetricsQuery(ctx, target, endpoint, serviceGraphRequestRateQuery, result)
+		reqResp, outcome, err = c.fetchMetricsQuery(ctx, target, endpoint, serviceGraphRequestRateQuery, false, result)
 		if err != nil {
 			return err
 		}
 		if outcome != metricsQueryOK {
-			recordMetricsUnsupported(result, metricsQueryEndpoint)
 			return nil
 		}
 	} else if outcome != metricsQueryOK {
@@ -96,7 +95,7 @@ func (c HTTPClient) collectServiceGraph(
 		return nil
 	}
 
-	errResp, errOutcome, err := c.fetchMetricsQuery(ctx, target, endpoint, serviceGraphErrorRateQuery, result)
+	errResp, errOutcome, err := c.fetchMetricsQuery(ctx, target, endpoint, serviceGraphErrorRateQuery, false, result)
 	if err != nil {
 		return err
 	}
@@ -104,7 +103,7 @@ func (c HTTPClient) collectServiceGraph(
 		applyErrorSeries(errResp, windowSeconds, edgesByKey, &latestSample)
 	}
 
-	latResp, latOutcome, err := c.fetchMetricsQuery(ctx, target, endpoint, serviceGraphP95LatencyQuery, result)
+	latResp, latOutcome, err := c.fetchMetricsQuery(ctx, target, endpoint, serviceGraphP95LatencyQuery, false, result)
 	if err != nil {
 		return err
 	}
@@ -143,6 +142,7 @@ func (c HTTPClient) fetchMetricsQuery(
 	target TargetConfig,
 	endpoint string,
 	traceQL string,
+	allowRangeFallback bool,
 	result *CollectionResult,
 ) (traceQLMetricsResponse, metricsQueryOutcome, error) {
 	query := queryRange(result.ObservedAt, target.Lookback)
@@ -208,9 +208,10 @@ func (c HTTPClient) fetchMetricsQuery(
 	if errors.Is(err, transport.ErrStatusHandled) {
 		switch statusCode {
 		case http.StatusNotFound, http.StatusMethodNotAllowed:
-			if endpoint == metricsQueryEndpoint {
+			if allowRangeFallback && endpoint == metricsQueryEndpoint {
 				return traceQLMetricsResponse{}, metricsQueryTryRange, nil
 			}
+			recordMetricsUnsupported(result, endpoint)
 			return traceQLMetricsResponse{}, metricsQueryDegraded, nil
 		case http.StatusBadRequest, http.StatusNotImplemented:
 			recordMetricsUnsupported(result, endpoint)

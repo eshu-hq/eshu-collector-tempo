@@ -120,8 +120,9 @@ func ensureEdge(
 }
 
 func extractEdgeKey(series traceQLMetricSeries) (serviceGraphEdgeKey, bool) {
-	labels := make(map[string]string, len(series.Labels)+len(series.PromLabels))
-	for k, v := range series.PromLabels {
+	promLabels := decodePromLabels(series.PromLabels)
+	labels := make(map[string]string, len(series.Labels)+len(promLabels))
+	for k, v := range promLabels {
 		if trimmedKey, trimmedVal := strings.TrimSpace(k), strings.TrimSpace(v); trimmedKey != "" && trimmedVal != "" {
 			labels[trimmedKey] = trimmedVal
 		}
@@ -135,11 +136,13 @@ func extractEdgeKey(series traceQLMetricSeries) (serviceGraphEdgeKey, bool) {
 	}
 	clientService := firstNonBlank(
 		labels["parent.resource.service.name"],
+		labels["parent_resource_service_name"],
 		labels["client"],
 		labels["client_service"],
 	)
 	serverService := firstNonBlank(
 		labels["resource.service.name"],
+		labels["resource_service_name"],
 		labels["server"],
 		labels["server_service"],
 	)
@@ -151,19 +154,116 @@ func extractEdgeKey(series traceQLMetricSeries) (serviceGraphEdgeKey, bool) {
 		ServerService: serverService,
 		ClientNamespace: firstNonBlank(
 			labels["parent.resource.service.namespace"],
+			labels["parent_resource_service_namespace"],
 			labels["parent.resource.k8s.namespace.name"],
+			labels["parent_resource_k8s_namespace_name"],
 			labels["client_namespace"],
 		),
 		ServerNamespace: firstNonBlank(
 			labels["resource.service.namespace"],
+			labels["resource_service_namespace"],
 			labels["resource.k8s.namespace.name"],
+			labels["resource_k8s_namespace_name"],
 			labels["server_namespace"],
 		),
 		ConnectionType: firstNonBlank(
 			labels["connection_type"],
 			labels["span.kind"],
+			labels["span_kind"],
 		),
 	}, true
+}
+
+func decodePromLabels(raw json.RawMessage) map[string]string {
+	if len(raw) == 0 {
+		return nil
+	}
+	var obj map[string]string
+	if err := json.Unmarshal(raw, &obj); err == nil {
+		if len(obj) == 0 {
+			return nil
+		}
+		return obj
+	}
+	var text string
+	if err := json.Unmarshal(raw, &text); err == nil {
+		return parsePromLabelsString(text)
+	}
+	return nil
+}
+
+func parsePromLabelsString(raw string) map[string]string {
+	s := strings.TrimSpace(raw)
+	if strings.HasPrefix(s, "{") && strings.HasSuffix(s, "}") {
+		s = strings.TrimSpace(s[1 : len(s)-1])
+	}
+	if s == "" {
+		return nil
+	}
+	out := map[string]string{}
+	for i := 0; i < len(s); {
+		for i < len(s) && (s[i] == ' ' || s[i] == '\t' || s[i] == ',') {
+			i++
+		}
+		if i >= len(s) {
+			break
+		}
+		eq := strings.IndexByte(s[i:], '=')
+		if eq < 0 {
+			break
+		}
+		key := strings.TrimSpace(s[i : i+eq])
+		i += eq + 1
+		for i < len(s) && (s[i] == ' ' || s[i] == '\t') {
+			i++
+		}
+		if i >= len(s) {
+			break
+		}
+		val, next := scanPromLabelValue(s, i)
+		i = next
+		if key != "" && val != "" {
+			out[key] = val
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+func scanPromLabelValue(s string, start int) (string, int) {
+	if s[start] != '"' {
+		i := start
+		for i < len(s) && s[i] != ',' {
+			i++
+		}
+		return strings.TrimSpace(s[start:i]), i
+	}
+	i := start + 1
+	escaped := false
+	for i < len(s) {
+		if escaped {
+			escaped = false
+			i++
+			continue
+		}
+		if s[i] == '\\' {
+			escaped = true
+			i++
+			continue
+		}
+		if s[i] == '"' {
+			i++
+			break
+		}
+		i++
+	}
+	quoted := s[start:i]
+	if unquoted, err := strconv.Unquote(quoted); err == nil {
+		return strings.TrimSpace(unquoted), i
+	}
+	return strings.TrimSpace(strings.Trim(quoted, `"`)), i
 }
 
 func decodeTraceQLLabelValue(raw json.RawMessage) string {
@@ -279,7 +379,7 @@ func rateToCount(rate float64, windowSeconds int64) (int64, bool) {
 		return 0, false
 	}
 	total := math.Round(rate * float64(windowSeconds))
-	if math.IsNaN(total) || math.IsInf(total, 0) || total < 0 || total > float64(math.MaxInt64) {
+	if math.IsNaN(total) || math.IsInf(total, 0) || total < 0 || total >= float64(math.MaxInt64) {
 		return 0, false
 	}
 	return int64(total), true

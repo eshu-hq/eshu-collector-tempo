@@ -1,6 +1,6 @@
 # Architecture
 
-Traces are bulky and sensitive, so this collector takes the light-touch route. It asks Tempo which tags exist and what values show up for a few tags you name, then fingerprints the interesting bits. You learn the shape of trace coverage without dragging spans across the wire.
+Traces are bulky and sensitive, so this collector takes the light-touch route. It asks Tempo which tags exist, reads values only for an explicit structural allowlist (`allowed_tags`, defaulting to `service.name`, `service.namespace`, `deployment.environment`, `k8s.namespace.name`, `k8s.deployment.name`, and `k8s.cluster.name`) emitted in plaintext alongside deterministic fingerprints, and optionally queries TraceQL metrics for live service-to-service call edges. You learn the shape of trace coverage and service dependencies without dragging spans across the wire.
 
 ## Where it sits
 
@@ -12,23 +12,24 @@ Text version: Tempo API, then this collector, then the extension host, then Eshu
 
 See [Diagrams](../diagrams/README.md) for the picture.
 
-In plain steps: a request arrives, config gets checked before any network call, and the claim scope selects a target. The collector reads tag names, then values for the tags you listed, and optionally pings `/api/echo` as a freshness probe when you've enabled it. Tag values get fingerprinted or flagged rather than stored in the clear, and the result heads back to the host.
+In plain steps: a request arrives, config gets checked before any network call, and the claim scope selects a target. The collector reads tag names, then values for discovered tags permitted by `allowed_tags` (optionally narrowed by `tag_value_names`), optionally pings `/api/echo` as a freshness probe when `freshness_probe_enabled` is set, and optionally queries TraceQL metrics (`/api/metrics/query` with `/api/metrics/query_range` fallback) when `service_graph_enabled` is set. Allowlisted structural tag values are emitted in plaintext alongside fingerprints while non-allowlisted tags are never queried, and the result heads back to the host.
 
 The deadline guard keeps this honest. The collector stops starting provider calls `min(2s, 5% of remaining time)` before the host's kill line. A claim that arrives with no time left fails retryable as `claim_deadline_exceeded` without touching Tempo at all.
 
-## The facts, all three of them
+## The facts, all four of them
 
 This list mirrors `manifest.yaml` and its `emittedFacts`. Treat the two as a pair: change one, update the other. Each kind uses schema version `1.0.0` and source confidence `reported`, meaning Tempo reported the value itself.
 
 | Kind | Reading one tells you… | Tempo read behind it |
 | --- | --- | --- |
 | `observability.source_instance` | this Tempo target is configured | the target from your config |
-| `observability.observed_trace_signal` | these tag names and values are live, with freshness attached | `GET /api/v2/search/tags`, `GET /api/v2/search/tag/{tag}/values`, optional `GET /api/echo` |
-| `observability.coverage_warning` | part of the picture is missing or degraded | whichever read above hit trouble |
+| `observability.observed_trace_signal` | allowlisted structural resource tags, tag scopes, and freshness probe are live | `GET /api/v2/search/tags`, `GET /api/v2/search/tag/{tag}/values`, optional `GET /api/echo` |
+| `observability.coverage_warning` | part of the picture is missing, truncated, stale, or degraded | whichever read above hit trouble |
+| `observability.service_graph_edge` | runtime service-to-service call edges and rate/error/latency summaries | optional `GET /api/metrics/query` or `GET /api/metrics/query_range` |
 
-There's no rules read and no truncation kind here, unlike some siblings. A partial read is the only degraded shape you'll meet. The `/api/echo` probe only runs when `freshness_probe_enabled` is set for the target. Tag and tag-value reads run every time.
+There's no rules read and no separate truncation kind here, unlike some siblings; truncation and staleness surface as `observability.coverage_warning` facts on a partial result. The `/api/echo` probe runs when `freshness_probe_enabled` is set, and TraceQL service-graph queries run when `service_graph_enabled` is set, degrading cleanly with an `unsupported` warning when Tempo does not support metrics queries. Tag and allowlisted tag-value reads run every time.
 
-What never crosses into a fact: spans, trace payloads, raw trace IDs, TraceQL bodies, tag values in the clear, tenant IDs, credentials, and provider response bodies. If a value matters for matching, you get its fingerprint. If it doesn't, you get a presence flag.
+What never crosses into a fact: raw trace spans, trace retrieval payloads (`/api/traces/{id}`, `/api/search`), raw trace IDs (including metric exemplars), non-allowlisted tag values, user PII, tenant IDs, credentials, URI query secrets/fragments, and provider response bodies. Allowlisted structural resource tags are emitted in plaintext alongside deterministic fingerprints; tenant identity carries only a presence flag and fingerprint.
 
 ## What it won't do for you
 

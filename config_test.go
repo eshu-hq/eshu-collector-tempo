@@ -117,7 +117,7 @@ func TestParseSettingsResolvesTenantIDEnv(t *testing.T) {
 // TestParseSettingsWiresStaleAfterAndNewOptions proves stale_after,
 // allowed_tags, service_graph_enabled, and resource_limit > 500 parse and
 // wire into tempo.TargetConfig while negative stale_after still fails closed.
-func TestParseSettingsAcceptsCoreOwnedStaleAfter(t *testing.T) {
+func TestParseSettingsWiresStaleAfterAndNewOptions(t *testing.T) {
 	t.Parallel()
 
 	target := validTarget()

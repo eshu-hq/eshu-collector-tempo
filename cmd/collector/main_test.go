@@ -112,7 +112,7 @@ func getenv(env map[string]string) func(string) string {
 
 // validateFullResult proves the complete unfiltered run result passes the
 // widened full-emission contract through the published SDK validator. The
-// contract declares all three emitted kinds, so no manifest-scoping filter
+// contract declares all four emitted kinds, so no manifest-scoping filter
 // applies. Per-kind shapes stay covered by the tempo emission unit tests
 // against the grant contract; live QA re-proof against a real Tempo target
 // is pending (NOT_CHECKED).
