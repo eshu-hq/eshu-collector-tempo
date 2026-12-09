@@ -316,11 +316,19 @@ func resolveTagsToFetch(target TargetConfig, catalog tagCatalog) []discoveredTag
 			if !exists {
 				continue
 			}
-			scope := firstNonBlank(tagScopeFromName(rawName), discovered.Scope)
+			// An unscoped entry (spelled like the allowlist) fetches the
+			// scope-qualified name the catalog proved exists; an explicitly
+			// scoped entry keeps the operator's scope.
+			scope := discovered.Scope
+			queryName := discovered.QueryName
+			if explicitScope := tagScopeFromName(rawName); explicitScope != "" {
+				scope = explicitScope
+				queryName = rawName
+			}
 			add(discoveredTag{
 				Scope:     scope,
 				Name:      unscoped,
-				QueryName: rawName,
+				QueryName: queryName,
 			})
 		}
 	} else {
