@@ -12,7 +12,7 @@ import (
 func TestSchemaVersionAdmitsOnlyEmittedKinds(t *testing.T) {
 	t.Parallel()
 
-	for _, kind := range []string{KindSourceInstance, KindObservedTraceSignal, KindCoverageWarning} {
+	for _, kind := range []string{KindSourceInstance, KindObservedTraceSignal, KindCoverageWarning, KindServiceGraphEdge} {
 		version, ok := SchemaVersionForKind(kind)
 		if !ok || version != SchemaVersionV1 {
 			t.Fatalf("SchemaVersionForKind(%q) = (%q, %v), want (1.0.0, true)", kind, version, ok)

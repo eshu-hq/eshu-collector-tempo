@@ -173,7 +173,7 @@ func isPlaceholderImage(image string) bool {
 
 // TestManifestMatchesContract proves the component manifest matches the
 // collector contract: the task-pinned id, the SDK protocol, digest-pinned
-// placeholder artifacts, and exactly the three emitted observability kinds
+// placeholder artifacts, and exactly the four emitted observability kinds
 // at 1.0.0 reported, each with a payloadSchemaRef equal to its kind.
 func TestManifestMatchesContract(t *testing.T) {
 	t.Parallel()
@@ -239,6 +239,7 @@ func TestManifestMatchesContract(t *testing.T) {
 		"observability.source_instance",
 		"observability.observed_trace_signal",
 		"observability.coverage_warning",
+		"observability.service_graph_edge",
 	}
 	if !reflect.DeepEqual(FactKinds(), wantOrderedKinds) {
 		t.Fatalf("FactKinds() = %v, want exactly %v", FactKinds(), wantOrderedKinds)

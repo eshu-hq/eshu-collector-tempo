@@ -43,13 +43,15 @@ func NewClaimedSource(config SourceConfig) (*ClaimedSource, error) {
 	if collectorID == "" {
 		return nil, fmt.Errorf("tempo collector instance ID is required")
 	}
-	factory := config.ClientFactory
-	if factory == nil {
-		factory = defaultClientFactory
-	}
 	now := config.Now
 	if now == nil {
 		now = time.Now
+	}
+	factory := config.ClientFactory
+	if factory == nil {
+		factory = func(target TargetConfig) (EvidenceClient, error) {
+			return NewHTTPClient(HTTPClientConfig{BaseURL: target.BaseURL, Now: now})
+		}
 	}
 	targets := make(map[string]targetRuntime, len(config.Targets))
 	for i, target := range config.Targets {
@@ -116,7 +118,7 @@ func (s *ClaimedSource) Collect(
 		return collector.Result{}, transport.NewProviderFailure("tempo", transport.FailureRetryable, false, err)
 	}
 
-	startedAt := time.Now()
+	startedAt := s.now().UTC()
 	result, err := target.client.CollectObservedMetadata(ctx, target.config)
 	if err != nil {
 		failure := classifiedProviderFailure(err)
@@ -126,10 +128,13 @@ func (s *ClaimedSource) Collect(
 		return collector.Result{}, failure
 	}
 
+	now := s.now().UTC()
 	observedAt := result.ObservedAt.UTC()
 	if observedAt.IsZero() {
-		observedAt = s.now().UTC()
+		observedAt = now
 	}
+	evaluateStaleness(target.config, now, observedAt, &result)
+
 	facts, err := s.envelopes(claim, target.config, result, observedAt)
 	if err != nil {
 		return collector.Result{}, err
@@ -142,6 +147,48 @@ func (s *ClaimedSource) Collect(
 	s.recordHighCardinality(target.config, result.Stats.HighCardinalityRejected)
 	s.recordFetch(target.config, "success", startedAt)
 	return s.result(claim, observedAt, result.Stats, len(result.Warnings), facts), nil
+}
+
+func evaluateStaleness(target TargetConfig, now, observedAt time.Time, result *CollectionResult) {
+	if target.StaleAfter <= 0 || observedAt.IsZero() {
+		return
+	}
+	if now.Sub(observedAt) <= target.StaleAfter {
+		return
+	}
+	staleCount := 0
+	for i := range result.Signals {
+		if result.Signals[i].FreshnessState != FreshnessStale {
+			result.Signals[i].FreshnessState = FreshnessStale
+		}
+		if result.Signals[i].Outcome == "" || result.Signals[i].Outcome == OutcomeObserved {
+			result.Signals[i].Outcome = OutcomeStale
+		}
+		staleCount++
+	}
+	if staleCount == 0 {
+		staleCount = 1
+	}
+	if result.Stats.Stale < staleCount {
+		result.Stats.Stale = staleCount
+	}
+	result.Stats.Partial = true
+	if !hasWarningReason(result.Warnings, WarningStale) {
+		result.Warnings = append(result.Warnings, Warning{
+			ResourceClass: ResourceClassTraceSignal,
+			ResourceID:    firstNonBlank(target.InstanceID, target.ScopeID),
+			Reason:        WarningStale,
+		})
+	}
+}
+
+func hasWarningReason(warnings []Warning, reason string) bool {
+	for _, w := range warnings {
+		if w.Reason == reason {
+			return true
+		}
+	}
+	return false
 }
 
 // result assembles the wire Result. A partial read stays a partial Result
@@ -179,15 +226,11 @@ func (s *ClaimedSource) result(
 	}
 }
 
-func defaultClientFactory(target TargetConfig) (EvidenceClient, error) {
-	return NewHTTPClient(HTTPClientConfig{BaseURL: target.BaseURL})
-}
-
 func classifiedProviderFailure(err error) ProviderFailure {
 	return transport.ClassifyProviderFailure("tempo", err, transport.StatusPolicy{
 		AuthDeniedClass: transport.FailureAuthDenied,
 		NotFoundClass:   transport.FailureTerminal,
-	}, transport.FailureTerminal)
+	}, transport.FailureRetryable)
 }
 
 func validateTarget(target TargetConfig) (TargetConfig, error) {
@@ -200,6 +243,7 @@ func validateTarget(target TargetConfig) (TargetConfig, error) {
 	}
 	target.Token = strings.TrimSpace(target.Token)
 	target.TenantID = strings.TrimSpace(target.TenantID)
+	target.AllowedTags = cleanStringSlice(target.AllowedTags)
 	target.TagValueNames = cleanStringSlice(target.TagValueNames)
 	if target.ScopeID == "" {
 		return TargetConfig{}, fmt.Errorf("scope_id is required")
@@ -221,6 +265,9 @@ func validateTarget(target TargetConfig) (TargetConfig, error) {
 	}
 	if target.MaxTagValuesPerTag == 0 {
 		target.MaxTagValuesPerTag = defaultTagValueLimit
+	}
+	if target.StaleAfter < 0 {
+		return TargetConfig{}, fmt.Errorf("stale_after must be non-negative")
 	}
 	if target.Lookback < 0 {
 		return TargetConfig{}, fmt.Errorf("lookback must be positive")
@@ -247,8 +294,9 @@ func (s *ClaimedSource) envelopes(
 	}
 	stats := result.Stats
 	stats.Signals = len(result.Signals)
+	stats.ServiceGraphEdges = len(result.ServiceGraphEdges)
 	stats.Warnings = len(result.Warnings)
-	envs := make([]collector.Fact, 0, 1+len(result.Signals)+len(result.Warnings))
+	envs := make([]collector.Fact, 0, 1+len(result.Signals)+len(result.ServiceGraphEdges)+len(result.Warnings))
 	source, err := NewSourceInstanceEnvelope(ctx, result.Source, stats)
 	if err != nil {
 		return nil, err
@@ -256,6 +304,13 @@ func (s *ClaimedSource) envelopes(
 	envs = append(envs, source)
 	for _, signal := range result.Signals {
 		env, err := NewObservedTraceSignalEnvelope(ctx, signal)
+		if err != nil {
+			return nil, err
+		}
+		envs = append(envs, env)
+	}
+	for _, edge := range result.ServiceGraphEdges {
+		env, err := NewServiceGraphEdgeEnvelope(ctx, edge)
 		if err != nil {
 			return nil, err
 		}

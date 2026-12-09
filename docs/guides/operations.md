@@ -33,8 +33,8 @@ One claim, one hard deadline. The host kills the process at the initial lease ex
 Provider outcomes map to results like this. Keep the list near your dashboards:
 
 - `401` or `403` from Tempo becomes a `permission_hidden` warning, and the result degrades to partial. You still get what the credential could see.
-- `404` or `405` becomes an `unsupported` warning. That usually means the endpoint or API version differs from what this collector expects.
-- `429` becomes `rate_limited`, a retryable provider failure. Back off and let the host retry.
+- `404`, `405`, or `501` (and `400` on TraceQL metrics endpoints) becomes an `unsupported` warning, and the result degrades to partial. That usually means the endpoint, metrics-generator feature, or API version differs from what this collector expects.
+- `429` is retried up to two times on Tempo metadata and service-graph endpoints; if still rate-limited, it becomes a `rate_limited` warning and the result degrades to partial so whatever else succeeded is preserved. Unhandled provider `429` failures map to retryable `rate_limited`.
 - Other provider or transport trouble lands as terminal or retryable per the bounded failure class in the result.
 - A bad activation fails terminal as `invalid_config` before provider contact.
 - An oversized result fails terminal as `result_too_large` against `limits.maxResultBytes`.
@@ -49,7 +49,7 @@ Start with config. `invalid_config` almost always means a stray key or a casing 
 
 Next, check the credential story. A named-but-unset `token_env` fails at parse time, while `permission_hidden` warnings mean the token resolved fine but can't see everything. Those are different problems with different fixes.
 
-If results come back partial with `unsupported` warnings, confirm the target really serves `/api/v2/search/tags`. An older Tempo or a proxy rewriting paths will show up exactly like this. And if tag values look thin, check `tag_value_names`, `max_tag_values_per_tag`, and `lookback` before blaming Tempo. A one-hour window on a quiet service can legitimately return very little.
+If results come back partial with `unsupported` warnings, confirm the target really serves `/api/v2/search/tags` (and `/api/metrics/query` or `/api/metrics/query_range` if `service_graph_enabled` is on). An older Tempo, disabled metrics generator, or proxy rewriting paths will show up exactly like this. And if tag values look thin, check `allowed_tags`, `tag_value_names`, `max_tag_values_per_tag`, `stale_after`, and `lookback` before blaming Tempo. Non-allowlisted tags are intentionally skipped, and a one-hour window on a quiet service can legitimately return very little.
 
 Stuck after that? Run the binary locally with the activation's config and a recorded request, then read the result JSON next to the stderr line. That pair answers most questions.
 
@@ -74,8 +74,8 @@ Copied from `go.mod`, which wins any disagreement. No `replace` directives.
 
 | Module | Pin |
 | --- | --- |
-| `github.com/eshu-hq/eshu-sdk/collector` | `v0.2.0-rc.2` |
-| `github.com/eshu-hq/eshu-sdk/factschema` | `v0.1.0-rc.12` |
+| `github.com/eshu-hq/eshu-sdk/collector` | `v0.2.0-rc.4` |
+| `github.com/eshu-hq/eshu-sdk/factschema` | `v0.1.0-rc.21` |
 | `gopkg.in/yaml.v3` | `v3.0.1` |
 
 Go `1.26.11`, per `go.mod`. One leftover gap: older notes flagged that the pinned `factschema` line had no per-kind schema-version helper, so the locked `1.0.0` map lives in `tempo/schema.go`. Check that file before you assume the SDK provides one now.

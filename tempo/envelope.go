@@ -29,12 +29,22 @@ func NewSourceInstanceEnvelope(ctx EnvelopeContext, source SourceInstance, stats
 	if err := validateEnvelopeContext(ctx); err != nil {
 		return collector.Fact{}, err
 	}
-	payload := basePayload(ctx, OutcomeObserved, FreshnessCurrent)
+	outcome := OutcomeObserved
+	freshness := FreshnessCurrent
+	if stats.Stale > 0 {
+		outcome = OutcomeStale
+		freshness = FreshnessStale
+	}
+	sanitizedURL := sanitizeURI(ctx.SourceURI)
+	payload := basePayload(ctx, outcome, freshness)
 	payload["resource_count"] = stats.Signals
 	payload["warning_count"] = stats.Warnings
 	payload["pages_fetched"] = stats.PagesFetched
 	payload["partial"] = stats.Partial
 	payload["high_cardinality_rejected"] = stats.HighCardinalityRejected
+	if stats.Truncated {
+		payload["truncated"] = true
+	}
 	if source.TenantPresent || source.TenantRedacted {
 		payload["tenant_scope_state"] = "configured"
 		payload["tenant_redacted"] = true
@@ -49,8 +59,9 @@ func NewSourceInstanceEnvelope(ctx EnvelopeContext, source SourceInstance, stats
 			Provider:         stringPtr(SourceKindTempo),
 			SourceKind:       stringPtr(SourceKindTempo),
 			SourceClass:      stringPtr(SourceClassObserved),
-			Outcome:          stringPtr(OutcomeObserved),
-			FreshnessState:   stringPtr(FreshnessCurrent),
+			Outcome:          stringPtr(outcome),
+			FreshnessState:   stringPtr(freshness),
+			SanitizedURL:     optionalStringPtr(sanitizedURL),
 		})
 	}); err != nil {
 		return collector.Fact{}, err
@@ -103,17 +114,26 @@ func NewObservedTraceSignalEnvelope(ctx EnvelopeContext, signal TraceSignal) (co
 	setRedactionState(payload)
 	if err := mergeContractPayload(payload, func() (map[string]any, error) {
 		return factschema.EncodeObservabilityObservedTraceSignal(observabilityv1.ObservedTraceSignal{
-			SourceInstanceID:     ctx.SourceInstanceID,
-			ProviderObjectUID:    recordID,
-			TagName:              optionalStringPtr(signal.TagName),
-			Provider:             stringPtr(SourceKindTempo),
-			SourceKind:           stringPtr(SourceKindTempo),
-			SourceClass:          stringPtr(SourceClassObserved),
-			ResourceClass:        stringPtr(ResourceClassTraceSignal),
-			Outcome:              stringPtr(normalizedOutcome(signal.Outcome)),
-			FreshnessState:       stringPtr(normalizedFreshness(signal.FreshnessState)),
-			DriftCandidateReason: optionalStringPtr(payloadString(payload, "drift_candidate_reason")),
-			DeclaredMatchState:   stringPtr(firstNonBlank(signal.DeclaredMatchState, MatchStateNotCompared)),
+			SourceInstanceID:      ctx.SourceInstanceID,
+			ProviderObjectUID:     recordID,
+			TagName:               optionalStringPtr(signal.TagName),
+			TagScope:              optionalStringPtr(signal.TagScope),
+			ServiceName:           optionalStringPtr(signal.ServiceName),
+			ServiceNamespace:      optionalStringPtr(signal.ServiceNamespace),
+			DeploymentEnvironment: optionalStringPtr(signal.DeploymentEnvironment),
+			K8sNamespaceName:      optionalStringPtr(signal.K8sNamespaceName),
+			K8sDeploymentName:     optionalStringPtr(signal.K8sDeploymentName),
+			K8sClusterName:        optionalStringPtr(signal.K8sClusterName),
+			ResourceTags:          cleanStringMap(signal.ResourceTags),
+			DiscoveredTagValues:   cleanLabelValueSets(signal.DiscoveredTagValues),
+			Provider:              stringPtr(SourceKindTempo),
+			SourceKind:            stringPtr(SourceKindTempo),
+			SourceClass:           stringPtr(SourceClassObserved),
+			ResourceClass:         stringPtr(ResourceClassTraceSignal),
+			Outcome:               stringPtr(normalizedOutcome(signal.Outcome)),
+			FreshnessState:        stringPtr(normalizedFreshness(signal.FreshnessState)),
+			DriftCandidateReason:  optionalStringPtr(payloadString(payload, "drift_candidate_reason")),
+			DeclaredMatchState:    stringPtr(firstNonBlank(signal.DeclaredMatchState, MatchStateNotCompared)),
 		})
 	}); err != nil {
 		return collector.Fact{}, err
@@ -242,7 +262,7 @@ func observabilityFact(
 			ScopeID:      ctx.ScopeID,
 			GenerationID: ctx.GenerationID,
 			FactKey:      stableKey,
-			URI:          strings.TrimSpace(ctx.SourceURI),
+			URI:          sanitizeURI(ctx.SourceURI),
 			RecordID:     strings.TrimSpace(recordID),
 		},
 	}
@@ -280,6 +300,8 @@ func warningOutcome(reason string) string {
 		return OutcomeStale
 	case WarningHighCardinality:
 		return OutcomeRejected
+	case WarningTruncated:
+		return OutcomePartial
 	default:
 		return OutcomePartial
 	}

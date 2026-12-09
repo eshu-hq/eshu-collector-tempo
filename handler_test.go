@@ -106,7 +106,7 @@ func testHandler(env map[string]string, snapshot tempo.CollectionResult) Handler
 
 // validateFullResult proves the complete unfiltered handler result passes
 // the widened full-emission contract through the published SDK validator.
-// The contract declares all three emitted kinds, so no manifest-scoping
+// The contract declares all four emitted kinds, so no manifest-scoping
 // filter applies. Per-kind shapes stay covered by the tempo emission unit
 // tests against the grant contract; live QA re-proof against a real Tempo
 // target is pending (NOT_CHECKED).

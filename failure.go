@@ -32,12 +32,12 @@ const (
 // failureResult builds the SDK result for a failed claim: terminal when
 // retrying cannot help, retryable otherwise. It never carries facts, and the
 // result passes the SDK validator (retryable requires retry_after_seconds).
-func failureResult(claim sdk.Claim, observedAt time.Time, class string, terminal bool, retryAfter time.Duration) sdk.Result {
+func failureResult(claim sdk.Claim, observedAt time.Time, elapsed time.Duration, class string, terminal bool, retryAfter time.Duration) sdk.Result {
 	state := sdk.ResultRetryable
 	status := sdk.Status{
 		Class:           sdk.StatusFailure,
 		FailureClass:    class,
-		SourceLatencyMS: latencyMillis(time.Since(observedAt)),
+		SourceLatencyMS: latencyMillis(elapsed),
 	}
 	if terminal {
 		state = sdk.ResultTerminal
@@ -55,22 +55,22 @@ func failureResult(claim sdk.Claim, observedAt time.Time, class string, terminal
 
 // terminalResult is the bounded terminal shape for bad configuration and
 // oversized results: an explicit terminal state with a named class.
-func terminalResult(claim sdk.Claim, observedAt time.Time, class string) sdk.Result {
-	return failureResult(claim, observedAt, class, true, 0)
+func terminalResult(claim sdk.Claim, observedAt time.Time, elapsed time.Duration, class string) sdk.Result {
+	return failureResult(claim, observedAt, elapsed, class, true, 0)
 }
 
 // DeadlineExceededResult is the retryable result for a claim that arrives
 // with no lease time left. The host releases the claim for a bounded retry
 // instead of the collector being killed mid-request.
 func DeadlineExceededResult(claim sdk.Claim, observedAt time.Time) sdk.Result {
-	return failureResult(claim, observedAt, FailureClaimDeadline, false, 0)
+	return failureResult(claim, observedAt, 0, FailureClaimDeadline, false, 0)
 }
 
 // providerResult maps a provider failure onto the host claim disposition:
 // terminal failures end the claim, retryable ones release it for a bounded
 // retry with the provider's guidance (or a class default).
-func providerResult(claim sdk.Claim, observedAt time.Time, failure transport.ProviderFailure) sdk.Result {
-	return failureResult(claim, observedAt, failure.FailureClass(), failure.TerminalFailure(), failure.RetryAfterDelay())
+func providerResult(claim sdk.Claim, observedAt time.Time, elapsed time.Duration, failure transport.ProviderFailure) sdk.Result {
+	return failureResult(claim, observedAt, elapsed, failure.FailureClass(), failure.TerminalFailure(), failure.RetryAfterDelay())
 }
 
 // isDeadlineExceeded reports a context error from the claim deadline, not a

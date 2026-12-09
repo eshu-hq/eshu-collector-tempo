@@ -10,13 +10,13 @@ import (
 	"time"
 )
 
-// TestNormalizeTagSetRejectsEmptyResponse proves an empty tag search yields
-// no signal, so the collector emits nothing it cannot identify.
-func TestNormalizeTagSetRejectsEmptyResponse(t *testing.T) {
+// TestNormalizeTagCatalogRejectsEmptyResponse proves an empty tag search yields
+// no signals, so the collector emits nothing it cannot identify.
+func TestNormalizeTagCatalogRejectsEmptyResponse(t *testing.T) {
 	t.Parallel()
 
-	if got := normalizeTagSet(tagSearchResponse{}, TargetConfig{}); !reflect.DeepEqual(got, TraceSignal{}) {
-		t.Fatalf("normalizeTagSet(empty) = %+v, want zero signal", got)
+	if got := normalizeTagCatalog(tagSearchResponse{}, TargetConfig{}); !reflect.DeepEqual(got, tagCatalog{}) {
+		t.Fatalf("normalizeTagCatalog(empty) = %+v, want zero catalog", got)
 	}
 }
 

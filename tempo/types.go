@@ -5,9 +5,11 @@ package tempo
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/eshu-hq/eshu-sdk/collector/transport"
+	observabilityv1 "github.com/eshu-hq/eshu-sdk/factschema/observability/v1"
 )
 
 const (
@@ -53,6 +55,8 @@ type ProviderHTTPError = transport.HTTPError
 const (
 	// ResourceClassTraceSignal marks a Tempo trace-signal observation.
 	ResourceClassTraceSignal = "trace_signal"
+	// ResourceClassServiceGraphEdge marks a Tempo service-graph edge observation.
+	ResourceClassServiceGraphEdge = "service_graph_edge"
 	// SignalKindTagSet marks discovered Tempo tag names.
 	SignalKindTagSet = "tag_set"
 	// SignalKindTagValues marks bounded Tempo tag-value metadata.
@@ -60,6 +64,23 @@ const (
 	// SignalKindFreshnessProbe marks Tempo query-frontend readiness metadata.
 	SignalKindFreshnessProbe = "freshness_probe"
 )
+
+// defaultAllowedStructuralTags is the default structural OpenTelemetry resource
+// tag allowlist emitted in plaintext on observability.observed_trace_signal.
+var defaultAllowedStructuralTags = []string{
+	"deployment.environment",
+	"k8s.cluster.name",
+	"k8s.deployment.name",
+	"k8s.namespace.name",
+	"service.name",
+	"service.namespace",
+}
+
+// DefaultAllowedStructuralTags returns a sorted copy of the default allowlisted
+// structural OpenTelemetry resource tags.
+func DefaultAllowedStructuralTags() []string {
+	return slices.Clone(defaultAllowedStructuralTags)
+}
 
 const (
 	// FreshnessCurrent marks a live response observed during the current scan.
@@ -109,6 +130,8 @@ const (
 	WarningStale = "stale"
 	// WarningHighCardinality marks rejected high-cardinality tag values.
 	WarningHighCardinality = "high_cardinality_rejected"
+	// WarningTruncated marks a bounded response truncated by a configured cap.
+	WarningTruncated = "truncated"
 )
 
 // EnvelopeContext carries durable fact-envelope identity for Tempo facts.
@@ -135,21 +158,46 @@ type SourceInstance struct {
 }
 
 // TraceSignal is one bounded live Tempo tag, tag-value, or freshness
-// observation.
+// observation. Plaintext tag values are strictly limited to allowlisted
+// structural resource tags; raw spans and arbitrary attributes never enter.
 type TraceSignal struct {
-	ProviderObjectID   string
-	SignalKind         string
-	TagScope           string
-	TagName            string
-	TagKeys            []string
-	TagValueCount      int
-	TagValueHashes     []string
-	Query              string
-	QueryRedacted      bool
-	DeclaredMatchState string
-	FreshnessState     string
-	Outcome            string
-	ManuallyCreated    bool
+	ProviderObjectID      string
+	SignalKind            string
+	TagScope              string
+	TagName               string
+	TagKeys               []string
+	TagValueCount         int
+	TagValueHashes        []string
+	ServiceName           string
+	ServiceNamespace      string
+	DeploymentEnvironment string
+	K8sNamespaceName      string
+	K8sDeploymentName     string
+	K8sClusterName        string
+	ResourceTags          map[string]string
+	DiscoveredTagValues   []observabilityv1.LabelValueSet
+	Query                 string
+	QueryRedacted         bool
+	DeclaredMatchState    string
+	FreshnessState        string
+	Outcome               string
+	ManuallyCreated       bool
+}
+
+// ServiceGraphEdge is one bounded live service-to-service call edge observed
+// from Tempo TraceQL metrics.
+type ServiceGraphEdge struct {
+	ClientService   string
+	ServerService   string
+	ClientNamespace string
+	ServerNamespace string
+	ConnectionType  string
+	RequestRate     *float64
+	ErrorRate       *float64
+	RequestCount    *int64
+	ErrorCount      *int64
+	P95LatencyMs    *float64
+	WindowSeconds   int64
 }
 
 // Warning is one bounded coverage or redaction warning.
@@ -163,22 +211,25 @@ type Warning struct {
 type CollectionStats struct {
 	PagesFetched            int
 	Signals                 int
+	ServiceGraphEdges       int
 	Warnings                int
 	Redactions              int
 	RateLimits              int
 	Retries                 int
 	Stale                   int
 	HighCardinalityRejected int
+	Truncated               bool
 	Partial                 bool
 }
 
 // CollectionResult is one bounded Tempo metadata snapshot.
 type CollectionResult struct {
-	Source     SourceInstance
-	Signals    []TraceSignal
-	Warnings   []Warning
-	ObservedAt time.Time
-	Stats      CollectionStats
+	Source            SourceInstance
+	Signals           []TraceSignal
+	ServiceGraphEdges []ServiceGraphEdge
+	Warnings          []Warning
+	ObservedAt        time.Time
+	Stats             CollectionStats
 }
 
 // EvidenceClient fetches bounded Tempo metadata for one target.
@@ -213,12 +264,15 @@ type TargetConfig struct {
 	Token                string
 	TenantID             string
 	ResourceLimit        int
+	AllowedTags          []string
 	TagValueNames        []string
 	MaxTagValuesPerTag   int
+	StaleAfter           time.Duration
 	Enabled              bool
 	DeclaredIDs          map[string]struct{}
 	ObservedOnlyHint     bool
 	FreshnessProbeEnable bool
+	ServiceGraphEnabled  bool
 	Lookback             time.Duration
 }
 
@@ -226,6 +280,7 @@ type TargetConfig struct {
 type HTTPClientConfig struct {
 	BaseURL string
 	Client  HTTPDoer
+	Now     func() time.Time
 }
 
 // HTTPDoer is the subset of http.Client used by the Tempo client.
