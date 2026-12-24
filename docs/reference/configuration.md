@@ -55,7 +55,7 @@ The collector supports exactly these credentials:
 
 There is no basic-auth, API-key, or custom-header setting, and credentials never appear in query parameters, facts, logs, or statuses. The tenant value is recorded in facts only as a presence flag and a fingerprint.
 
-Give the token read-only access only. The collector needs `GET` on `/api/v2/search/tags` and `/api/v2/search/tag/{tag}/values`, plus `/api/echo` when `freshness_probe_enabled` is set and `/api/metrics/query` (or `/api/metrics/query_range`) when `service_graph_enabled` is set. Nothing it does writes to Tempo. On Grafana Cloud, issue an Access Policy token with the `traces:read` scope, point `token_env` at it, and set the tenant to your stack's tenant ID.
+Give the token read-only access only. The collector needs `GET` on `/api/v2/search/tags` and `/api/v2/search/tag/{tag}/values`, plus `/api/echo` when `freshness_probe_enabled` is set and `/api/metrics/query` (or `/api/metrics/query_range`) when `service_graph_enabled` is set. Nothing it does writes to Tempo. On Grafana Cloud, issue an Access Policy token with the `traces:read` scope, point `token_env` at it, and set the tenant to your stack's tenant ID. That scope is the minimum, but the direct Grafana Cloud Tempo endpoints (`tempo-prod-*.grafana.net`) expect HTTP Basic Auth (`<instance_id>:<token>`), not a bare bearer token, so sending `Authorization: Bearer` straight to them returns `401` (surfaced as `permission_hidden`). Put an auth-terminating gateway or proxy that accepts bearer tokens in front of this bearer-only collector for Grafana Cloud targets.
 
 ## Authorization
 

@@ -31,12 +31,12 @@ For a real deployment, seed the release image and fill in an activation from [co
 
 ## Authentication
 
-The collector supports exactly two credentials, both optional, and both travel by environment variable name so secrets never sit in config files:
+The collector supports exactly two credentials, both optional, and both can travel by environment variable name so secrets never sit in config files:
 
 - `token_env` names an environment variable holding a bearer token. When set, every Tempo request sends `Authorization: Bearer <token>`. Leave it empty for an unauthenticated Tempo and no `Authorization` header is sent. Naming a variable that is unset or empty fails before any provider contact.
 - `tenant_id` sets a tenant directly, or `tenant_id_env` names an environment variable holding it and wins when both are set. When present, every request sends `X-Scope-OrgID: <tenant>`. Leave both empty for a single-tenant Tempo.
 
-There is no basic-auth, API-key, or custom-header setting. Give the token read-only access only: it needs `GET` on `/api/v2/search/tags` and `/api/v2/search/tag/{tag}/values`, plus `/api/echo` when `freshness_probe_enabled` is set and `/api/metrics/query` (or `/api/metrics/query_range`) when `service_graph_enabled` is set. On Grafana Cloud, issue an Access Policy token with the `traces:read` scope and set the tenant to your stack's tenant ID.
+There is no basic-auth, API-key, or custom-header setting. Give the token read-only access only: it needs `GET` on `/api/v2/search/tags` and `/api/v2/search/tag/{tag}/values`, plus `/api/echo` when `freshness_probe_enabled` is set and `/api/metrics/query` (or `/api/metrics/query_range`) when `service_graph_enabled` is set. On Grafana Cloud, issue an Access Policy token with the `traces:read` scope and set the tenant to your stack's tenant ID. That scope is the minimum, but the direct Grafana Cloud Tempo endpoints (`tempo-prod-*.grafana.net`) expect HTTP Basic Auth (`<instance_id>:<token>`), not a bare bearer token, so sending `Authorization: Bearer` straight to them returns `401`. Put an auth-terminating gateway or proxy that accepts bearer tokens in front of this bearer-only collector for Grafana Cloud targets.
 
 ## Docs
 
@@ -63,4 +63,4 @@ Run `make ci` before you push. Details are at the end of the [operations guide](
 
 ## Contributing, security, license
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) to contribute. The license is MIT; see [LICENSE](LICENSE). Report security problems privately through [GitHub Private Vulnerability Reporting](https://github.com/eshu-hq/eshu/security/advisories/new). Do not open a public issue for a vulnerability.
+See [CONTRIBUTING.md](CONTRIBUTING.md) to contribute. The license is MIT; see [LICENSE](LICENSE). Report security problems privately through [GitHub Private Vulnerability Reporting](https://github.com/eshu-hq/eshu/security/advisories/new); see the [organization security policy](https://github.com/eshu-hq/.github/blob/main/SECURITY.md). Do not open a public issue for a vulnerability.
