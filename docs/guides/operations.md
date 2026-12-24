@@ -20,7 +20,14 @@ Releases publish `ghcr.io/eshu-hq/eshu-collector-tempo`, a single static binary 
 collector seed --dest DIR [--image-ref ghcr.io/eshu-hq/eshu-collector-tempo@sha256:DIGEST]
 ```
 
-Seed writes `DIR/collector` (mode 0755) and `DIR/manifest.yaml` (mode 0644), replacing files atomically. Re-run it whenever you like. It's built for that.
+Seed writes `DIR/collector` (mode 0755) and `DIR/manifest.yaml` (mode 0644), replacing files atomically, and prints two confirmation lines to stdout:
+
+```text
+seeded collector sha256:<digest> changed=<bool>
+seeded manifest.yaml sha256:<digest> changed=<bool>
+```
+
+Re-run it whenever you like. It's built for that.
 
 Pass `--image-ref`, or set `COLLECTOR_IMAGE_REF` and let the flag win when both exist, and seed stamps the deployed digest into the seeded manifest. An image can't know its own digest, so the deployer supplies it. One trailing newline gets trimmed, because copy-paste happens. Any other shape exits non-zero before a single file is written, and the bad value never gets echoed back. Skip the ref and the repo placeholder (an all-zero digest in `manifest.yaml`) ships unchanged. Tests fail loudly if a real digest ever gets committed there, which keeps everyone honest.
 
@@ -76,8 +83,8 @@ Copied from `go.mod`, which wins any disagreement. No `replace` directives.
 
 | Module | Pin |
 | --- | --- |
-| `github.com/eshu-hq/eshu-sdk/collector` | `v0.2.0-rc.4` |
-| `github.com/eshu-hq/eshu-sdk/factschema` | `v0.1.0-rc.23` |
+| `github.com/eshu-hq/eshu-sdk/collector` | `v0.2.0` |
+| `github.com/eshu-hq/eshu-sdk/factschema` | `v0.1.0` |
 | `gopkg.in/yaml.v3` | `v3.0.1` |
 
 Go `1.26.12`, per `go.mod`. One leftover gap: older notes flagged that the pinned `factschema` line had no per-kind schema-version helper, so the locked `1.0.0` map lives in `tempo/schema.go`. Check that file before you assume the SDK provides one now.

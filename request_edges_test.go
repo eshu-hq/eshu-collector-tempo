@@ -126,7 +126,7 @@ func TestParseRequestLabelsMalformedJSON(t *testing.T) {
 }
 
 // TestParseRequestNamesTypeErrors proves a mistyped field names the field
-// while an unknown field falls back to the decoder message.
+// while an unknown field reports a redacted unknown-field reason.
 func TestParseRequestNamesTypeErrors(t *testing.T) {
 	t.Parallel()
 
