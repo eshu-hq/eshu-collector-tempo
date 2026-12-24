@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
+	"github.com/eshu-hq/eshu-sdk/collector/stdio"
 )
 
 // MaxRequestBytes caps the stdin request document. The host sends one claim
@@ -43,14 +44,14 @@ func ParseRequest(r io.Reader) (Request, error) {
 	decoder.DisallowUnknownFields()
 	var request Request
 	if err := decoder.Decode(&request); err != nil {
-		return Request{}, fmt.Errorf("decode request: %s", decodeReason(err))
+		return Request{}, decodeFailure("decode request", err)
 	}
 	var trailing any
 	if err := decoder.Decode(&trailing); !errors.Is(err, io.EOF) {
 		return Request{}, errors.New("decode request: trailing JSON value")
 	}
-	if strings.TrimSpace(request.ProtocolVersion) != sdk.ProtocolVersionV1Alpha1 {
-		return Request{}, fmt.Errorf("protocol_version %q is unsupported", request.ProtocolVersion)
+	if err := stdio.RequireProtocol(request.ProtocolVersion, sdk.ProtocolVersionV1Alpha1); err != nil {
+		return Request{}, err
 	}
 	if strings.TrimSpace(request.Contract.ProtocolVersion) != "" &&
 		strings.TrimSpace(request.Contract.ProtocolVersion) != sdk.ProtocolVersionV1Alpha1 {
@@ -106,4 +107,24 @@ func decodeReason(err error) string {
 		return fmt.Sprintf("field %q has the wrong type", typeErr.Field)
 	}
 	return strings.TrimSpace(strings.TrimPrefix(err.Error(), "json: "))
+}
+
+// redactedError carries a message that never quotes untrusted input and keeps
+// the underlying cause for errors.Is and errors.As.
+type redactedError struct {
+	msg string
+	err error
+}
+
+// Error returns the redacted message.
+func (e redactedError) Error() string { return e.msg }
+
+// Unwrap returns the underlying cause.
+func (e redactedError) Unwrap() error { return e.err }
+
+// decodeFailure reports a JSON decode failure by its redacted reason while
+// keeping the decoder error on the chain, so errors.As still reaches
+// *json.SyntaxError or *json.UnmarshalTypeError.
+func decodeFailure(prefix string, err error) error {
+	return redactedError{msg: prefix + ": " + decodeReason(err), err: err}
 }

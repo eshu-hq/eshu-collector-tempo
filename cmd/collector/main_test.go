@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
+	sdkseed "github.com/eshu-hq/eshu-sdk/collector/seed"
 
 	collector "github.com/eshu-hq/eshu-collector-tempo"
 	"github.com/eshu-hq/eshu-collector-tempo/tempo"
@@ -267,8 +269,8 @@ func TestSeedWritesBinaryAndManifest(t *testing.T) {
 	if !bytes.Equal(manifest, collector.ManifestYAML) {
 		t.Fatal("seeded manifest differs from the embedded manifest")
 	}
-	if !strings.HasPrefix(stdout.String(), "seeded ") {
-		t.Fatalf("seed printed %q, want a seeded summary line", stdout.String())
+	if !strings.HasPrefix(stdout.String(), "seeded collector sha256:") {
+		t.Fatalf("seed printed %q, want the binary report line", stdout.String())
 	}
 }
 
@@ -298,10 +300,10 @@ func TestSeedStampsImageRef(t *testing.T) {
 
 	envDest := t.TempDir()
 	var envStdout bytes.Buffer
-	env := map[string]string{imageRefEnv: ref + "\n"}
+	env := map[string]string{sdkseed.ImageRefEnv: ref + "\n"}
 	if err := run(context.Background(), []string{"seed", "--dest", envDest},
 		strings.NewReader(""), &envStdout, io.Discard, getenv(env), time.Now, nil); err != nil {
-		t.Fatalf("run(seed with $%s) error = %v", imageRefEnv, err)
+		t.Fatalf("run(seed with $%s) error = %v", sdkseed.ImageRefEnv, err)
 	}
 	envManifest, err := os.ReadFile(filepath.Join(envDest, "manifest.yaml"))
 	if err != nil {
@@ -319,5 +321,31 @@ func TestSeedStampsImageRef(t *testing.T) {
 	}
 	if entries, err := os.ReadDir(badDest); err != nil || len(entries) != 0 {
 		t.Fatalf("malformed image reference wrote files into %s", badDest)
+	}
+}
+
+// TestSeedErrorsKeepSDKCauses proves seed failures wrap the SDK sentinels so
+// callers can classify them with errors.Is.
+func TestSeedErrorsKeepSDKCauses(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name string
+		args []string
+		want error
+	}{
+		{"missing dest", []string{"seed"}, sdkseed.ErrUsage},
+		{"unknown flag", []string{"seed", "--bogus"}, sdkseed.ErrUsage},
+		{"extra argument", []string{"seed", "--dest", "x", "stowaway"}, sdkseed.ErrUsage},
+		{"bad image ref", []string{"seed", "--dest", "x", "--image-ref", "latest"}, sdkseed.ErrInvalidImageRef},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			err := run(context.Background(), tc.args, strings.NewReader(""), io.Discard, io.Discard, getenv(nil), time.Now, nil)
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("run(%v) error = %v, want errors.Is %v", tc.args, err, tc.want)
+			}
+		})
 	}
 }

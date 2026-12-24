@@ -88,7 +88,7 @@ func parseSettings(config map[string]any, getenv func(string) string) (settings,
 	decoder := json.NewDecoder(strings.NewReader(string(raw)))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&decoded); err != nil {
-		return settings{}, fmt.Errorf("decode config: %s", decodeReason(err))
+		return settings{}, decodeFailure("decode config", err)
 	}
 	if len(decoded.Targets) == 0 {
 		return settings{}, fmt.Errorf("config targets are required")
