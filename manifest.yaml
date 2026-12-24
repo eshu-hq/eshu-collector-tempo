@@ -16,10 +16,9 @@ spec:
   artifacts:
     - platform: linux/amd64
       image: ghcr.io/eshu-hq/eshu-collector-tempo@sha256:0000000000000000000000000000000000000000000000000000000000000000
-  # Full emission: the manifest declares all four emitted observability kinds,
-  # each at schema 1.0.0 reported with a payloadSchemaRef equal to its kind.
-  # Edge emission stays grant-authorized (the host classifies by grant, not by
-  # manifest) and the grant keeps all covered kinds.
+  # All four emitted observability kinds, each at schema 1.0.0 with a
+  # payloadSchemaRef equal to its kind. The host checks permission to emit
+  # each kind before it accepts a result.
   emittedFacts:
     - kind: observability.source_instance
       payloadSchemaRef: observability.source_instance

@@ -4,13 +4,9 @@ Traces are bulky and sensitive, so this collector takes the light-touch route. I
 
 ## Where it sits
 
-See [Diagrams](../diagrams/README.md) for the picture.
-
-Text version: Tempo API, then this collector, then the extension host, then Eshu core. The host hands over one claim, validates whatever comes back, and owns claims, leases, and commits. Core owns admission, projection, and persistence. This collector owns the conversation with Tempo and nothing downstream of it.
+Tempo API, then this collector, then the extension host, then Eshu core. The host hands over one claim, validates whatever comes back, and owns claims, leases, and commits. Core owns admission, projection, and persistence. This collector owns the conversation with Tempo and nothing downstream of it.
 
 ## Following one claim through
-
-See [Diagrams](../diagrams/README.md) for the picture.
 
 In plain steps: a request arrives, config gets checked before any network call, and the claim scope selects a target. The collector reads tag names, then values for discovered tags permitted by `allowed_tags` (optionally narrowed by `tag_value_names`), optionally pings `/api/echo` as a freshness probe when `freshness_probe_enabled` is set, and optionally queries TraceQL metrics (`/api/metrics/query` with `/api/metrics/query_range` fallback) when `service_graph_enabled` is set. Allowlisted structural tag values are emitted in plaintext alongside fingerprints while non-allowlisted tags are never queried, and the result heads back to the host.
 
@@ -33,4 +29,4 @@ What never crosses into a fact: raw trace spans, trace retrieval payloads (`/api
 
 ## What it won't do for you
 
-It won't write to Tempo or persist traces. It holds no Postgres, graph, queue, or lease handle, and it never imports Eshu core internals, with `boundary_test.go` standing guard. It won't build the durable envelope or commit facts, since that's host work. It also carries no grant material and never authorizes itself. Grants arrive at the activation level and the host enforces them at emission.
+It won't write to Tempo or persist traces. It holds no Postgres, graph, queue, or lease handle, and it never imports Eshu core internals, with `boundary_test.go` standing guard. It won't build the durable envelope or commit facts, since that's host work. The host checks permission to emit each fact kind when it accepts a result.

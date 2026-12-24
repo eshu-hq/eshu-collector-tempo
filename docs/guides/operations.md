@@ -7,8 +7,10 @@ Most of the time you'll interact with this collector through the host, not direc
 The extension host uses its `process` runner: one `collector-sdk/v1alpha1` Request in on stdin, one Result out on stdout. No arguments (or `--sdk-stdio`) serves one claim, and that's the only serving mode. If you're looking for flags, ports, or a health endpoint, there aren't any.
 
 ```bash
-go run ./cmd/collector < request.json > result.json
+go run ./cmd/collector --sdk-stdio < request.example.json
 ```
+
+The committed [request.example.json](../../request.example.json) targets a local Tempo at `http://127.0.0.1:3200` with no token. With no local Tempo running, the result reports the connection failure and the command still exits cleanly.
 
 ## Image and seed
 
@@ -47,11 +49,11 @@ Metrics, plainly: the manifest declares no telemetry section and this binary emi
 
 Start with config. `invalid_config` almost always means a stray key or a casing slip in `limits`, so compare against the example. Remember that unknown fields fail closed on purpose.
 
-Next, check the credential story. A named-but-unset `token_env` fails at parse time, while `permission_hidden` warnings mean the token resolved fine but can't see everything. Those are different problems with different fixes.
+Next, check credentials. The collector sends at most two headers: `Authorization: Bearer <token>` from `token_env`, and `X-Scope-OrgID: <tenant>` from `tenant_id` or `tenant_id_env` (see [Configuration](../reference/configuration.md)). A named-but-unset `token_env` or `tenant_id_env` fails at parse time, while `permission_hidden` warnings mean the credential resolved but the provider answered `401` or `403`. On Grafana Cloud, check that the Access Policy token carries the `traces:read` scope and that the tenant matches the stack. Those are different problems with different fixes.
 
 If results come back partial with `unsupported` warnings, confirm the target really serves `/api/v2/search/tags` (and `/api/metrics/query` or `/api/metrics/query_range` if `service_graph_enabled` is on). An older Tempo, disabled metrics generator, or proxy rewriting paths will show up exactly like this. And if tag values look thin, check `allowed_tags`, `tag_value_names`, `max_tag_values_per_tag`, `stale_after`, and `lookback` before blaming Tempo. Non-allowlisted tags are intentionally skipped, and a one-hour window on a quiet service can legitimately return very little.
 
-Stuck after that? Run the binary locally with the activation's config and a recorded request, then read the result JSON next to the stderr line. That pair answers most questions.
+Stuck after that? Run the binary locally with the activation's config and `request.example.json` (adjusted to your target), then read the result JSON next to the stderr line. That pair answers most questions.
 
 ## Build, test, and release
 
@@ -75,7 +77,7 @@ Copied from `go.mod`, which wins any disagreement. No `replace` directives.
 | Module | Pin |
 | --- | --- |
 | `github.com/eshu-hq/eshu-sdk/collector` | `v0.2.0-rc.4` |
-| `github.com/eshu-hq/eshu-sdk/factschema` | `v0.1.0-rc.21` |
+| `github.com/eshu-hq/eshu-sdk/factschema` | `v0.1.0-rc.23` |
 | `gopkg.in/yaml.v3` | `v3.0.1` |
 
 Go `1.26.12`, per `go.mod`. One leftover gap: older notes flagged that the pinned `factschema` line had no per-kind schema-version helper, so the locked `1.0.0` map lives in `tempo/schema.go`. Check that file before you assume the SDK provides one now.
