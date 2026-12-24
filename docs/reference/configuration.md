@@ -40,14 +40,23 @@ Mind the casing in this repo, because it trips people up. The `limits` keys are 
 | `limits.maxPayloadBytes` | Same story: parsed here, enforced by the host. |
 | `limits.claimTimeoutSeconds` | Same story again. It documents the budget the host applies. |
 
-Unknown config fields fail closed as terminal `invalid_config` before any provider contact. That's deliberate, and it includes `config.grant`, so don't try to smuggle grant material in here. A claim for a scope you haven't configured fails retryable with no facts.
+Unknown config fields fail closed as terminal `invalid_config` before any provider contact. A claim for a scope you haven't configured fails retryable with no facts.
 
 ## Credentials
 
-Secrets travel by environment-variable name only. `token_env` and `tenant_id_env` name variables the collector process reads at claim time. The token is genuinely optional, since plenty of Tempo installs run unauthenticated, but naming a variable that resolves to nothing fails closed at config parse. Named-but-empty reads as a mistake, and we'd rather stop than guess.
+Secrets travel by environment-variable name only. `token_env` and `tenant_id_env` name variables the collector process reads at claim time. A named variable that resolves to nothing fails closed at config parse, before any provider contact.
 
-When present, credentials ride in headers (`Authorization: Bearer` and `X-Scope-OrgID`), never in query parameters, facts, logs, or statuses. Give the credential only the read access the tag endpoints need. This repo doesn't name Tempo auth scopes or roles, because the code doesn't define any.
+The collector supports exactly these credentials:
 
-## Authorization, so you're not surprised
+| Setting | Header sent | When to use it |
+| --- | --- | --- |
+| `token_env` | `Authorization: Bearer <token>` | A Tempo (or proxy) that requires a bearer token. Leave empty for an unauthenticated Tempo; no `Authorization` header is sent. |
+| `tenant_id` / `tenant_id_env` | `X-Scope-OrgID: <tenant>` | A multi-tenant Tempo. `tenant_id_env` wins over `tenant_id` when both are set. Leave both empty for a single-tenant Tempo. |
 
-All four kinds are core-owned, and the host refuses them without a live producer grant (core's permission to emit a kind it owns). That enforcement happens host-side at emission. This collector carries no grant material, there's no `grant.example.json` in this repo, and the collect path runs no grant check of its own. If you're hunting for grant config keys here, save yourself the time. They live with the host.
+There is no basic-auth, API-key, or custom-header setting, and credentials never appear in query parameters, facts, logs, or statuses. The tenant value is recorded in facts only as a presence flag and a fingerprint.
+
+Give the token read-only access only. The collector needs `GET` on `/api/v2/search/tags` and `/api/v2/search/tag/{tag}/values`, plus `/api/echo` when `freshness_probe_enabled` is set and `/api/metrics/query` (or `/api/metrics/query_range`) when `service_graph_enabled` is set. Nothing it does writes to Tempo. On Grafana Cloud, issue an Access Policy token with the `traces:read` scope, point `token_env` at it, and set the tenant to your stack's tenant ID. That scope is the minimum, but the direct Grafana Cloud Tempo endpoints (`tempo-prod-*.grafana.net`) expect HTTP Basic Auth (`<instance_id>:<token>`), not a bare bearer token, so sending `Authorization: Bearer` straight to them returns `401` (surfaced as `permission_hidden`). Put an auth-terminating gateway or proxy that accepts bearer tokens in front of this bearer-only collector for Grafana Cloud targets.
+
+## Authorization
+
+There are no authorization settings in the activation file. The host checks permission to emit each fact kind when it accepts a result, so you will not find permission or grant keys here.

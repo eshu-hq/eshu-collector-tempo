@@ -1,0 +1,49 @@
+{
+  "protocol_version": "collector-sdk/v1alpha1",
+  "claim": {
+    "component_id": "dev.eshu.collector.tempo",
+    "instance_id": "tempo-primary",
+    "collector_kind": "tempo",
+    "source_system": "tempo",
+    "scope": {
+      "id": "tempo:trace:example-prod",
+      "kind": "trace_source"
+    },
+    "source_run_id": "run-example-1",
+    "generation_id": "tempo:generation-example-1",
+    "work_item_id": "work-example-1",
+    "fencing_token": "1",
+    "attempt": 1,
+    "deadline": "2099-01-01T00:00:00Z",
+    "config_handle": "component-config:tempo"
+  },
+  "contract": {
+    "protocol_version": "collector-sdk/v1alpha1",
+    "facts": [
+      {"kind": "observability.source_instance", "schema_versions": ["1.0.0"], "source_confidence": ["reported"]},
+      {"kind": "observability.observed_trace_signal", "schema_versions": ["1.0.0"], "source_confidence": ["reported"]},
+      {"kind": "observability.coverage_warning", "schema_versions": ["1.0.0"], "source_confidence": ["reported"]},
+      {"kind": "observability.service_graph_edge", "schema_versions": ["1.0.0"], "source_confidence": ["reported"]}
+    ]
+  },
+  "config": {
+    "targets": [
+      {
+        "provider": "tempo",
+        "scope_id": "tempo:trace:example-prod",
+        "instance_id": "tempo-example",
+        "base_url": "http://127.0.0.1:3200",
+        "resource_limit": 50,
+        "max_tag_values_per_tag": 20,
+        "enabled": true,
+        "lookback": "1h"
+      }
+    ],
+    "limits": {
+      "maxRecordsPerClaim": 50000,
+      "maxPayloadBytes": 1048576,
+      "maxResultBytes": 3500000,
+      "claimTimeoutSeconds": 300
+    }
+  }
+}
