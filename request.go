@@ -106,6 +106,9 @@ func decodeReason(err error) string {
 	if errors.As(err, &typeErr) {
 		return fmt.Sprintf("field %q has the wrong type", typeErr.Field)
 	}
+	if strings.HasPrefix(err.Error(), "json: unknown field ") {
+		return "unknown field"
+	}
 	return strings.TrimSpace(strings.TrimPrefix(err.Error(), "json: "))
 }
 

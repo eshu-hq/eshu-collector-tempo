@@ -58,3 +58,41 @@ func TestParseRequestAcceptsMinimalValidRequest(t *testing.T) {
 		t.Fatalf("InstanceID = %q, want tempo-primary", request.Claim.InstanceID)
 	}
 }
+
+// TestParseRequestTrimsProtocolVersionWhitespace proves ParseRequest preserves
+// whitespace-tolerant protocol_version matching through stdio.RequireProtocol
+// while still rejecting foreign padded versions.
+func TestParseRequestTrimsProtocolVersionWhitespace(t *testing.T) {
+	t.Parallel()
+
+	base, err := marshalRequestForTest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	padded := strings.Replace(
+		base,
+		`"`+sdk.ProtocolVersionV1Alpha1+`"`,
+		`"  `+sdk.ProtocolVersionV1Alpha1+`  "`,
+		1,
+	)
+	if padded == base {
+		t.Fatal("protocol_version replacement did not mutate fixture")
+	}
+	request, err := ParseRequest(stringReader(padded))
+	if err != nil {
+		t.Fatalf("ParseRequest(padded protocol_version) error = %v", err)
+	}
+	if request.Claim.InstanceID != "tempo-primary" {
+		t.Fatalf("InstanceID = %q, want tempo-primary", request.Claim.InstanceID)
+	}
+
+	foreign := strings.Replace(
+		base,
+		`"`+sdk.ProtocolVersionV1Alpha1+`"`,
+		`"  other/v9  "`,
+		1,
+	)
+	if _, err := ParseRequest(stringReader(foreign)); err == nil || !strings.Contains(err.Error(), "protocol_version") {
+		t.Fatalf("ParseRequest(padded foreign protocol_version) error = %v, want protocol_version rejection", err)
+	}
+}
