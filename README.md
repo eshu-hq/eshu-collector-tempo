@@ -60,4 +60,4 @@ Short version: `make ci` before you push. The longer version lives at the end of
 
 ## Contributing, security, license
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) to contribute. You'll find no `SECURITY.md` and no `LICENSE` file in this repo. Source files carry an SPDX MIT header instead, so read the code as MIT.
+See [CONTRIBUTING.md](CONTRIBUTING.md) to contribute. The license is MIT; see [LICENSE](LICENSE). Source files also carry an SPDX MIT header. Report security problems privately through [GitHub Private Vulnerability Reporting](https://github.com/eshu-hq/eshu/security/advisories/new); see the [organization security policy](https://github.com/eshu-hq/.github/blob/main/SECURITY.md). Do not open a public issue for a vulnerability.
