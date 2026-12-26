@@ -2,6 +2,8 @@
 
 This collector reads a live Tempo target and tells Eshu which trace tags and services show up there, and whether the data still looks fresh. It reports back as facts, Eshu's small checked evidence records. Spans and trace payloads stay in Tempo.
 
+In Eshu's end-to-end context graph, this collector maps distributed trace service-to-service call edges and allowlisted workload metadata into Eshu's runtime service graph, linking observed runtime traffic back to the repositories, deployments, and supply-chain dependencies that run them.
+
 ```mermaid
 flowchart LR
     A["Tempo API"] --> B["This collector"]
@@ -33,13 +35,27 @@ For a real deployment, seed the release image and fill in an activation from [co
 
 The collector supports exactly two credentials, both optional, and both can travel by environment variable name so secrets never sit in config files:
 
-- `token_env` names an environment variable holding a bearer token. When set, every Tempo request sends `Authorization: Bearer <token>`. Leave it empty for an unauthenticated Tempo and no `Authorization` header is sent. Naming a variable that is unset or empty fails before any provider contact.
+- `token_env` names an environment variable holding a bearer token. When set, every Tempo request sends `Authorization: Bearer <token>`. Leave it empty for an unauthenticated Tempo and no `Authorization` header is sent. Naming a variable that is unset or empty fails closed as `invalid_config` before any provider contact.
 - `tenant_id` sets a tenant directly, or `tenant_id_env` names an environment variable holding it and wins when both are set. When present, every request sends `X-Scope-OrgID: <tenant>`. Leave both empty for a single-tenant Tempo.
 
-There is no basic-auth, API-key, or custom-header setting. Give the token read-only access only: it needs `GET` on `/api/v2/search/tags` and `/api/v2/search/tag/{tag}/values`, plus `/api/echo` when `freshness_probe_enabled` is set and `/api/metrics/query` (or `/api/metrics/query_range`) when `service_graph_enabled` is set. On Grafana Cloud, issue an Access Policy token with the `traces:read` scope and set the tenant to your stack's tenant ID. That scope is the minimum, but the direct Grafana Cloud Tempo endpoints (`tempo-prod-*.grafana.net`) expect HTTP Basic Auth (`<instance_id>:<token>`), not a bare bearer token, so sending `Authorization: Bearer` straight to them returns `401`. Put an auth-terminating gateway or proxy that accepts bearer tokens in front of this bearer-only collector for Grafana Cloud targets.
+There is no basic-auth, API-key, or custom-header setting.
+
+## Required permissions and least-privilege token scopes
+
+Grant the Tempo API token read-only access to trace search and (when enabled) TraceQL metrics endpoints only. The collector sends HTTP `GET` requests exclusively, never writes to Tempo, and never calls raw trace retrieval endpoints (`/api/traces/{id}` or `/api/search`).
+
+| Access requirement | Endpoint / header | When used |
+| --- | --- | --- |
+| Tag discovery and allowlisted tag values | `GET /api/v2/search/tags`, `GET /api/v2/search/tag/{tag}/values` | Always |
+| Freshness probe | `GET /api/echo` | Only when `freshness_probe_enabled: true` |
+| Service-graph edges | `GET /api/metrics/query` (fallback: `GET /api/metrics/query_range`) | Only when `service_graph_enabled: true` |
+| Multi-tenant isolation | `X-Scope-OrgID: <tenant>` header via `tenant_id` or `tenant_id_env` | Multi-tenant Tempo deployments |
+
+On Grafana Cloud, issue an Access Policy token with only the `traces:read` scope and set the tenant to your stack's tenant ID. That scope is the minimum, but direct Grafana Cloud Tempo endpoints (`tempo-prod-*.grafana.net`) expect HTTP Basic Auth (`<instance_id>:<token>`), not a bare bearer token, so sending `Authorization: Bearer` straight to them returns `401` (surfaced as `permission_hidden`). Put an auth-terminating gateway or proxy that accepts bearer tokens in front of this bearer-only collector for Grafana Cloud targets.
 
 ## Docs
 
+- [Eshu documentation](https://docs.geteshu.com/): central Eshu architecture, deployment, and collector guides, including the [Observability evidence contract](https://docs.geteshu.com/reference/observability-evidence/).
 - [Architecture](docs/architecture/README.md): how tags become facts.
 - [Configuration](docs/reference/configuration.md): every activation setting.
 - [Facts](docs/reference/facts.md): the four emitted kinds and SDK pins.
@@ -55,7 +71,7 @@ There is no basic-auth, API-key, or custom-header setting. Give the token read-o
 
 Allowlisted structural tags in plaintext, everything else out. You learn which services, namespaces, and Kubernetes workloads a Tempo target serves (from an allowlist such as `service.name` and `k8s.deployment.name`), plus optional service-to-service call edges, without a span, exemplar, or raw trace ID landing in a fact. The collector emits `observability.source_instance`, `observability.observed_trace_signal`, `observability.service_graph_edge`, and `observability.coverage_warning`. If part of the read comes up short, the result says partial and tells you why.
 
-The manifest version is `0.1.3` for collector kind `tempo`; see [manifest.yaml](manifest.yaml).
+The manifest version is `0.2.0` for collector kind `tempo`; see [manifest.yaml](manifest.yaml).
 
 ## Developing
 
