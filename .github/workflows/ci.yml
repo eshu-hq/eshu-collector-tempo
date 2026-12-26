@@ -17,7 +17,7 @@
 #   github/codeql-action/upload-sarif v4.39.6 819595899d1cfe1cc8699600736abce75d59edb3
 #   eshu-hq/.github v2                   4d01ab90baf5dd77c21cc1ee6bdf701332613449
 # Go tools (passed as inputs; hash-verified by the toolchain on install):
-#   golangci-lint v2.12.2, govulncheck v1.9.0 (-scan package),
+#   golangci-lint v2.13.0, govulncheck v1.9.0 (-scan package),
 #   gosec v2.30.0 (this repo's measured 1-advisory baseline),
 #   actionlint v1.7.12 (tarball, sha256-checked upstream).
 
@@ -170,6 +170,7 @@ jobs:
       # below is reachable; PR runs stay advisory green.
       gosec-fail-on-findings: ${{ github.event_name == 'schedule' }}
       gosec-version: v2.30.0 # this repo's measured 1-advisory baseline
+      golangci-lint-version: v2.13.0 # explicit pin: do not rely on the reusable default
       run-actionlint: ${{ github.event_name != 'pull_request' || needs.changes.outputs.workflows == 'true' }}
 
   scheduled-findings:

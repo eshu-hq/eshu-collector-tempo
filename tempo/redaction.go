@@ -5,18 +5,15 @@ package tempo
 
 import (
 	"cmp"
-	"crypto/sha256"
-	"encoding/hex"
 	"net/url"
 	"slices"
 	"sort"
 	"strings"
 	"time"
 
+	"github.com/eshu-hq/eshu-sdk/collector/redact"
 	observabilityv1 "github.com/eshu-hq/eshu-sdk/factschema/observability/v1"
 )
-
-const fingerprintPrefix = "sha256:"
 
 // sensitiveQueryTokens identifies query parameter key substrings that may carry
 // credentials or tenant secrets and must never appear in persisted SourceRef
@@ -39,14 +36,10 @@ var sensitiveQueryTokens = []string{
 }
 
 // fingerprint returns the standardized sha256-prefixed hex digest for one raw
-// value. An empty or blank input yields no fingerprint.
+// value. An empty or blank input yields no fingerprint. It delegates to the
+// SDK redact package so Tempo shares one fingerprint implementation.
 func fingerprint(value string) string {
-	trimmed := strings.TrimSpace(value)
-	if trimmed == "" {
-		return ""
-	}
-	sum := sha256.Sum256([]byte(trimmed))
-	return fingerprintPrefix + hex.EncodeToString(sum[:])
+	return redact.Fingerprint(value)
 }
 
 func fingerprintJoined(values ...string) string {
@@ -59,7 +52,7 @@ func fingerprintJoined(values ...string) string {
 	if len(parts) == 0 {
 		return ""
 	}
-	return fingerprint(strings.Join(parts, "\x00"))
+	return redact.Fingerprint(strings.Join(parts, "\x00"))
 }
 
 // sanitizeURI removes userinfo credentials, sensitive query parameters, and
