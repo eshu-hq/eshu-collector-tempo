@@ -15,7 +15,7 @@ sequenceDiagram
     participant Proxy as Auth proxy (Grafana Cloud)
     participant Tempo as Tempo API
     Host->>Col: claim + config (stdin)
-    Col->>Col: resolve token_env, tenant_id_env, check grant
+    Col->>Col: resolve token_env, tenant_id_env (host checks grant at emission)
     Col->>Proxy: Bearer + optional X-Scope-OrgID
     Proxy->>Tempo: GET /api/v2/search/tags (traces:read)
     Proxy->>Tempo: GET /api/v2/search/tag/{tag}/values
