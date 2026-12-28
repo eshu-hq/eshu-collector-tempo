@@ -8,6 +8,29 @@ Tempo API, then this collector, then the extension host, then Eshu core. The hos
 
 ## Following one claim through
 
+```mermaid
+sequenceDiagram
+    participant Host as Extension host
+    participant Col as Collector
+    participant Proxy as Auth proxy (Grafana Cloud)
+    participant Tempo as Tempo API
+    Host->>Col: claim + config (stdin)
+    Col->>Col: resolve token_env, tenant_id_env (host checks grant at emission)
+    Col->>Proxy: Bearer + optional X-Scope-OrgID
+    Proxy->>Tempo: GET /api/v2/search/tags (traces:read)
+    Proxy->>Tempo: GET /api/v2/search/tag/{tag}/values
+    opt freshness_probe_enabled
+        Proxy->>Tempo: GET /api/echo
+    end
+    opt service_graph_enabled
+        Proxy->>Tempo: GET /api/metrics/query (fallback query_range)
+    end
+    Tempo-->>Col: metadata (never /api/traces/{id})
+    Col-->>Host: Result on stdout (facts + warnings)
+```
+
+Direct Grafana Cloud Tempo endpoints (`tempo-prod-*.grafana.net`) require HTTP Basic Auth (`<instance_id>:<token>`), so place an auth-terminating proxy that accepts Bearer tokens in front of this collector.
+
 In plain steps: a request arrives, config gets checked before any network call, and the claim scope selects a target. The collector reads tag names, then values for discovered tags permitted by `allowed_tags` (optionally narrowed by `tag_value_names`), optionally pings `/api/echo` as a freshness probe when `freshness_probe_enabled` is set, and optionally queries TraceQL metrics (`/api/metrics/query` with `/api/metrics/query_range` fallback) when `service_graph_enabled` is set. Allowlisted structural tag values are emitted in plaintext alongside fingerprints while non-allowlisted tags are never queried, and the result heads back to the host.
 
 The deadline guard keeps this honest. The collector stops starting provider calls `min(2s, 5% of remaining time)` before the host's kill line. A claim that arrives with no time left fails retryable as `claim_deadline_exceeded` without touching Tempo at all.

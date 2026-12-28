@@ -31,7 +31,7 @@ Re-run it whenever you like. It's built for that.
 
 Pass `--image-ref`, or set `COLLECTOR_IMAGE_REF` and let the flag win when both exist, and seed stamps the deployed digest into the seeded manifest. An image can't know its own digest, so the deployer supplies it. One trailing newline gets trimmed, because copy-paste happens. Any other shape exits non-zero before a single file is written, and the bad value never gets echoed back. Skip the ref and the repo placeholder (an all-zero digest in `manifest.yaml`) ships unchanged. Tests fail loudly if a real digest ever gets committed there, which keeps everyone honest.
 
-Identity for your notes: `dev.eshu.collector.tempo`, version `0.1.3`, collector kind `tempo`, platform `linux/amd64`, compatible core `>=0.0.5 <0.2.0`.
+Identity for your notes: `dev.eshu.collector.tempo`, version `0.2.0`, collector kind `tempo`, platform `linux/amd64`, compatible core `>=0.0.5 <0.2.0`.
 
 ## Deadlines
 
@@ -50,7 +50,7 @@ Provider outcomes map to results like this. Keep the list near your dashboards:
 
 Each claim also writes one JSON diagnostic line to stderr. It's genuinely useful locally and in tests, and it carries claim identity and failure vocabulary only, never a token, a URL, or a provider body. The host's process runner drops the text in production, so treat it as a debugging aid, not a log stream.
 
-Metrics, plainly: the manifest declares no telemetry section and this binary emits no metrics. Counters record against an internal seam, the claim result's failure class is your operator signal, and the host adapts per-claim counters into its own signals if it wants them.
+Metrics, plainly: the manifest declares `telemetry.metricsPrefix: eshu_dp_tempo_`, though this binary emits no metrics directly yet. Counters record against an internal seam, the claim result's failure class is your operator signal, and the host adapts per-claim counters into its own signals if it wants them.
 
 ## Troubleshooting, in the order we'd try it
 

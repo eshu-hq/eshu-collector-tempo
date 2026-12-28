@@ -44,8 +44,8 @@ spec:
         - 1.0.0
       sourceConfidence:
         - reported
-  # No telemetry section: the collector binary emits no metrics. The producer
-  # records against its host-wired MetricsRecorder seam and per-claim
-  # counters stay inside the SDK result; the extension host adapts them to
-  # its own signals. The claim result's failure class is the operator
-  # signal.
+  # Prefix reserved for host-adapted telemetry. The binary itself emits no
+  # metrics directly; per-claim counters travel inside the SDK result and
+  # failure classes remain the operator signal.
+  telemetry:
+    metricsPrefix: eshu_dp_tempo_

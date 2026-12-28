@@ -4,17 +4,21 @@
 package collector
 
 import (
+	"bytes"
+	"encoding/json"
 	"os"
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 // manifestFacts is the subset of manifest.yaml this repository asserts: the
 // component identity, the SDK protocol, digest-pinned placeholder artifacts,
-// and the emitted fact kinds with their schema versions and source
-// confidence. The manifest is hand-maintained and tiny; a line scanner keeps
-// this package free of a YAML dependency for one gate.
+// the emitted fact kinds with their schema versions and source confidence,
+// and the reserved telemetry metricsPrefix. The manifest is hand-maintained
+// and tiny; a line scanner keeps this package free of a YAML dependency for
+// one gate.
 type manifestFacts struct {
 	apiVersion        string
 	kind              string
@@ -27,6 +31,7 @@ type manifestFacts struct {
 	emittedKinds      map[string][]string
 	emittedConfidence map[string][]string
 	emittedSchemaRefs map[string]string
+	metricsPrefix     string
 }
 
 // loadManifestFacts scans manifest.yaml for the asserted subset.
@@ -44,6 +49,7 @@ func loadManifestFacts(t *testing.T) manifestFacts {
 	}
 	var (
 		inEmitted    bool
+		inTelemetry  bool
 		inList       string // "versions" or "confidence" for the current kind
 		currentKind  string
 		currentImage bool
@@ -52,14 +58,19 @@ func loadManifestFacts(t *testing.T) manifestFacts {
 	for _, line := range strings.Split(string(raw), "\n") {
 		stripped := strings.TrimSpace(line)
 		indent := len(line) - len(strings.TrimLeft(line, " "))
-		// A new two-space spec section ends the emittedFacts block.
-		if indent == 2 && strings.HasSuffix(stripped, ":") && stripped != "emittedFacts:" {
-			inEmitted = false
+		// A new two-space spec section ends the emittedFacts and telemetry blocks.
+		if indent == 2 && strings.HasSuffix(stripped, ":") {
+			inEmitted = stripped == "emittedFacts:"
+			inTelemetry = stripped == "telemetry:"
 			inList = ""
+			if inEmitted || inTelemetry {
+				continue
+			}
 		}
-		if stripped == "emittedFacts:" {
-			inEmitted = true
-			inList = ""
+		if inTelemetry {
+			if strings.HasPrefix(stripped, "metricsPrefix:") {
+				facts.metricsPrefix = fieldValue(stripped, "metricsPrefix:")
+			}
 			continue
 		}
 		switch {
@@ -243,5 +254,70 @@ func TestManifestMatchesContract(t *testing.T) {
 	}
 	if !reflect.DeepEqual(FactKinds(), wantOrderedKinds) {
 		t.Fatalf("FactKinds() = %v, want exactly %v", FactKinds(), wantOrderedKinds)
+	}
+	if manifest.metricsPrefix != "eshu_dp_tempo_" {
+		t.Fatalf("telemetry.metricsPrefix = %q, want eshu_dp_tempo_", manifest.metricsPrefix)
+	}
+}
+
+type grantExampleEntry struct {
+	ExpiresAt      string   `json:"expires_at"`
+	Kind           string   `json:"kind"`
+	ProducerID     string   `json:"producer_id"`
+	Revoked        bool     `json:"revoked"`
+	SchemaVersions []string `json:"schema_versions"`
+	Scope          string   `json:"scope"`
+	Version        string   `json:"version"`
+}
+
+// TestGrantExampleMatchesContract pins grant.example.json against the
+// collector contract and manifest metadata so drift in kind order, schema
+// versions, producer identity, scope, or version fails tests.
+func TestGrantExampleMatchesContract(t *testing.T) {
+	t.Parallel()
+
+	manifest := loadManifestFacts(t)
+	raw, err := os.ReadFile("grant.example.json")
+	if err != nil {
+		t.Fatalf("read grant.example.json: %v", err)
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	var grants []grantExampleEntry
+	if err := dec.Decode(&grants); err != nil {
+		t.Fatalf("decode grant.example.json: %v", err)
+	}
+	if dec.More() {
+		t.Fatal("grant.example.json contains trailing JSON tokens")
+	}
+
+	wantKinds := FactKinds()
+	if len(grants) != len(wantKinds) {
+		t.Fatalf("grant count = %d, want %d (%v)", len(grants), len(wantKinds), wantKinds)
+	}
+	gotKinds := make([]string, 0, len(grants))
+	for i, grant := range grants {
+		gotKinds = append(gotKinds, grant.Kind)
+		if grant.ProducerID != ProducerID {
+			t.Fatalf("grants[%d].producer_id = %q, want %q", i, grant.ProducerID, ProducerID)
+		}
+		if grant.Scope != CollectorKind {
+			t.Fatalf("grants[%d].scope = %q, want %q", i, grant.Scope, CollectorKind)
+		}
+		if grant.Version != manifest.version {
+			t.Fatalf("grants[%d].version = %q, want manifest metadata.version %q", i, grant.Version, manifest.version)
+		}
+		if !reflect.DeepEqual(grant.SchemaVersions, []string{SchemaVersion}) {
+			t.Fatalf("grants[%d].schema_versions = %v, want [%s]", i, grant.SchemaVersions, SchemaVersion)
+		}
+		if grant.Revoked {
+			t.Fatalf("grants[%d].revoked = true, want false", i)
+		}
+		if _, err := time.Parse(time.RFC3339, grant.ExpiresAt); err != nil {
+			t.Fatalf("grants[%d].expires_at = %q is not RFC3339: %v", i, grant.ExpiresAt, err)
+		}
+	}
+	if !reflect.DeepEqual(gotKinds, wantKinds) {
+		t.Fatalf("grant kinds = %v, want %v in manifest order", gotKinds, wantKinds)
 	}
 }

@@ -1,0 +1,46 @@
+[
+  {
+    "expires_at": "2027-10-01T00:00:00Z",
+    "kind": "observability.source_instance",
+    "producer_id": "dev.eshu.collector.tempo",
+    "revoked": false,
+    "schema_versions": [
+      "1.0.0"
+    ],
+    "scope": "tempo",
+    "version": "0.2.0"
+  },
+  {
+    "expires_at": "2027-10-01T00:00:00Z",
+    "kind": "observability.observed_trace_signal",
+    "producer_id": "dev.eshu.collector.tempo",
+    "revoked": false,
+    "schema_versions": [
+      "1.0.0"
+    ],
+    "scope": "tempo",
+    "version": "0.2.0"
+  },
+  {
+    "expires_at": "2027-10-01T00:00:00Z",
+    "kind": "observability.coverage_warning",
+    "producer_id": "dev.eshu.collector.tempo",
+    "revoked": false,
+    "schema_versions": [
+      "1.0.0"
+    ],
+    "scope": "tempo",
+    "version": "0.2.0"
+  },
+  {
+    "expires_at": "2027-10-01T00:00:00Z",
+    "kind": "observability.service_graph_edge",
+    "producer_id": "dev.eshu.collector.tempo",
+    "revoked": false,
+    "schema_versions": [
+      "1.0.0"
+    ],
+    "scope": "tempo",
+    "version": "0.2.0"
+  }
+]
