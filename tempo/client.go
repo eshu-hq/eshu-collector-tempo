@@ -281,7 +281,7 @@ func shouldRetryTempoStatus(statusCode int) bool {
 }
 
 // tempoOperationForEndpoint maps a Tempo API endpoint to its bounded failure
-// operation token (#8258). Tag-value paths carry the configured tag name, so
+// operation token. Tag-value paths carry the configured tag name, so
 // the token is matched by exact endpoint or by prefix and /values suffix and
 // never derived from the raw path: an unknown endpoint keeps a blank token
 // and claim handling falls back to its stage operation.
