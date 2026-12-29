@@ -101,17 +101,49 @@ func parseSettings(config map[string]any, getenv func(string) string) (settings,
 		}
 		targets = append(targets, mapped)
 	}
-	maxResultBytes := 0
-	if decoded.Limits != nil {
-		maxResultBytes = decoded.Limits.MaxResultBytes
-	}
-	if maxResultBytes < 0 || maxResultBytes > maxResultBytesCeiling {
-		return settings{}, fmt.Errorf("limits.maxResultBytes must be between 0 and %d", maxResultBytesCeiling)
-	}
-	if maxResultBytes == 0 {
-		maxResultBytes = DefaultMaxResultBytes
+	maxResultBytes, err := resolveMaxResultBytes(decoded.Limits)
+	if err != nil {
+		return settings{}, err
 	}
 	return settings{targets: targets, maxResultBytes: maxResultBytes}, nil
+}
+
+// EffectiveMaxResultBytes resolves the encoded-result byte budget from an
+// activation config map, matching parseSettings. Missing, zero, or invalid
+// limits fall back to DefaultMaxResultBytes.
+func EffectiveMaxResultBytes(config map[string]any) int {
+	if len(config) == 0 {
+		return DefaultMaxResultBytes
+	}
+	raw, err := json.Marshal(config)
+	if err != nil {
+		return DefaultMaxResultBytes
+	}
+	var decoded struct {
+		Limits *limitsJSON `json:"limits"`
+	}
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		return DefaultMaxResultBytes
+	}
+	limit, err := resolveMaxResultBytes(decoded.Limits)
+	if err != nil {
+		return DefaultMaxResultBytes
+	}
+	return limit
+}
+
+func resolveMaxResultBytes(limits *limitsJSON) (int, error) {
+	maxResultBytes := 0
+	if limits != nil {
+		maxResultBytes = limits.MaxResultBytes
+	}
+	if maxResultBytes < 0 || maxResultBytes > maxResultBytesCeiling {
+		return 0, fmt.Errorf("limits.maxResultBytes must be between 0 and %d", maxResultBytesCeiling)
+	}
+	if maxResultBytes == 0 {
+		return DefaultMaxResultBytes, nil
+	}
+	return maxResultBytes, nil
 }
 
 // mapTarget resolves one configured target against the process environment,

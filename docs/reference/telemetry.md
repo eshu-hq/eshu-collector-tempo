@@ -59,7 +59,7 @@ All operational logs during claim serving write single-line JSON records to `std
 | `service_namespace` | `eshu`. |
 | `component` | `collector`. |
 | `runtime_role` | `collector`. |
-| `event_name` | Closed event identifier (`collector.claim_completed`, `collector.invalid_args`, `collector.parse_request_failed`, `collector.telemetry_bootstrap_failed`, `collector.telemetry_collect_failed`, `collector.result_write_failed`). |
+| `event_name` | Closed event identifier (`collector.claim_completed`, `collector.invalid_args`, `collector.parse_request_failed`, `collector.telemetry_bootstrap_failed`, `collector.metrics_init_failed`, `collector.telemetry_collect_failed`, `collector.telemetry_dropped_over_budget`, `collector.result_write_failed`). |
 | `pipeline_phase` | `emission` on `collector.claim_completed` records. |
 | `collector_kind` | `tempo`. |
 | `component_id`, `instance_id`, `scope_id`, `work_item_id` | Host-supplied claim identity fields on `collector.claim_completed`. |

@@ -136,7 +136,7 @@ func runClaim(
 		logBootstrapError(signalCtx, stderr, "collector.telemetry_bootstrap_failed", "bootstrap collector telemetry failed", err)
 		return err
 	}
-	defer func() { _ = rt.Shutdown(context.Background()) }()
+	defer func() { _ = rt.Shutdown(context.WithoutCancel(tracedCtx)) }()
 	if opts.spanProcessor != nil {
 		rt.TracerProvider.RegisterSpanProcessor(opts.spanProcessor)
 	}
@@ -170,14 +170,17 @@ func runClaim(
 		result = handler.Handle(runCtx, request)
 	}
 
-	tel, telErr := rt.CollectTelemetry(claimCtx)
+	telemetryCtx := context.WithoutCancel(claimCtx)
+	maxResultBytes := collector.EffectiveMaxResultBytes(request.Config)
+
+	tel, telErr := rt.CollectTelemetry(telemetryCtx)
 	if telErr != nil {
-		rt.Logger.WarnContext(claimCtx, "collect telemetry delta failed",
+		rt.Logger.WarnContext(telemetryCtx, "collect telemetry delta failed",
 			telemetrycontract.EventAttr("collector.telemetry_collect_failed"),
 			slog.String("error", telErr.Error()),
 		)
 	} else if tel != nil {
-		result.Telemetry = tel
+		attachTelemetryWithinBudget(telemetryCtx, rt.Logger, &result, tel, maxResultBytes)
 	}
 
 	claimSpan.SetAttributes(
@@ -192,16 +195,41 @@ func runClaim(
 		claimSpan.SetStatus(codes.Ok, "")
 	}
 	claimSpan.End()
-	_ = rt.Shutdown(context.Background())
+	_ = rt.Shutdown(telemetryCtx)
 
 	if err := writeResult(stdout, result); err != nil {
-		rt.Logger.ErrorContext(claimCtx, "write collector result failed",
+		rt.Logger.ErrorContext(telemetryCtx, "write collector result failed",
 			telemetrycontract.EventAttr("collector.result_write_failed"),
 			slog.String("error", err.Error()),
 		)
 		return err
 	}
 	return nil
+}
+
+func attachTelemetryWithinBudget(
+	ctx context.Context,
+	logger *slog.Logger,
+	result *sdk.Result,
+	tel *sdk.Telemetry,
+	maxResultBytes int,
+) {
+	result.Telemetry = tel
+	encoded, err := json.Marshal(result)
+	if err == nil && len(encoded) <= maxResultBytes {
+		return
+	}
+	result.Telemetry = nil
+	if logger != nil {
+		logger.WarnContext(ctx, "telemetry dropped to stay within maxResultBytes",
+			telemetrycontract.EventAttr("collector.telemetry_dropped_over_budget"),
+			slog.String(telemetrycontract.LogKeyCollectorKind, collector.CollectorKind),
+			slog.Int("encoded_bytes", len(encoded)),
+			slog.Int("max_result_bytes", maxResultBytes),
+			slog.Int("counter_count", len(tel.Counters)),
+			slog.Int("histogram_count", len(tel.Histograms)),
+		)
+	}
 }
 
 func resultFailureClass(result sdk.Result) string {

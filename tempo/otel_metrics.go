@@ -148,19 +148,44 @@ func NewOTelMetrics(meter metric.Meter) (MetricsRecorder, error) {
 }
 
 func boundedProvider(provider string) string {
-	trimmed := strings.TrimSpace(provider)
-	if trimmed == "" {
+	switch strings.TrimSpace(provider) {
+	case ProviderTempo:
 		return ProviderTempo
+	default:
+		return "unknown"
 	}
-	return trimmed
 }
 
 func boundedStatusClass(statusClass string) string {
-	trimmed := strings.TrimSpace(statusClass)
-	if trimmed == "" {
+	switch strings.TrimSpace(statusClass) {
+	case "success":
+		return "success"
+	case FailureRetryable:
+		return FailureRetryable
+	case FailureRateLimited:
+		return FailureRateLimited
+	case FailureAuthDenied:
+		return FailureAuthDenied
+	case FailureTerminal:
+		return FailureTerminal
+	default:
 		return "unknown"
 	}
-	return trimmed
+}
+
+func boundedFactKind(kind string) (string, bool) {
+	switch strings.TrimSpace(kind) {
+	case KindSourceInstance:
+		return KindSourceInstance, true
+	case KindObservedTraceSignal:
+		return KindObservedTraceSignal, true
+	case KindCoverageWarning:
+		return KindCoverageWarning, true
+	case KindServiceGraphEdge:
+		return KindServiceGraphEdge, true
+	default:
+		return "", false
+	}
 }
 
 func (m *otelMetrics) RecordFetch(provider string, statusClass string, latency time.Duration) {
@@ -190,13 +215,13 @@ func (m *otelMetrics) RecordFactsEmitted(provider string, counts map[string]int6
 	}
 	prov := boundedProvider(provider)
 	for kind, count := range counts {
-		kind = strings.TrimSpace(kind)
-		if kind == "" || count <= 0 {
+		allowedKind, ok := boundedFactKind(kind)
+		if !ok || count <= 0 {
 			continue
 		}
 		m.factsEmitted.Add(context.Background(), count, metric.WithAttributes(
 			attribute.String(attrProvider, prov),
-			attribute.String(attrFactKind, kind),
+			attribute.String(attrFactKind, allowedKind),
 		))
 	}
 }

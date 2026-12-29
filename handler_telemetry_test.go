@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 	"testing"
@@ -15,6 +16,8 @@ import (
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
 	sdkotel "github.com/eshu-hq/eshu-sdk/otel"
 	"github.com/eshu-hq/eshu-sdk/runtimecontract/telemetrycontract"
+	"go.opentelemetry.io/otel/metric"
+	"go.opentelemetry.io/otel/metric/noop"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
@@ -196,5 +199,85 @@ func TestLogClaimHandlesNilLoggerAndNegativeDuration(t *testing.T) {
 	}
 	if rec["warning_count"] != float64(3) {
 		t.Errorf("warning_count = %v, want 3", rec["warning_count"])
+	}
+}
+
+type failingMeter struct {
+	noop.Meter
+}
+
+func (failingMeter) Int64Counter(string, ...metric.Int64CounterOption) (metric.Int64Counter, error) {
+	return nil, errors.New("synthetic meter counter init error")
+}
+
+func TestHandleLogsWarningWhenOTelMetricsInitFails(t *testing.T) {
+	t.Parallel()
+
+	var logBuf bytes.Buffer
+	handler := Handler{
+		Getenv: func(k string) string {
+			if k == "TEMPO_TOKEN" {
+				return "token-value"
+			}
+			return ""
+		},
+		Now: func() time.Time { return time.Now().UTC() },
+		ClientFactory: func(tempo.TargetConfig) (tempo.EvidenceClient, error) {
+			return stubTempoClient{snapshot: fixtureSnapshot()}, nil
+		},
+		Meter: failingMeter{},
+		Log:   &logBuf,
+	}
+
+	res := handler.Handle(context.Background(), Request{
+		ProtocolVersion: sdk.ProtocolVersionV1Alpha1,
+		Claim:           testClaim(),
+		Contract:        Contract(),
+		Config:          testConfig(t),
+	})
+	if res.State != sdk.ResultComplete {
+		t.Fatalf("State = %q, want complete even when metrics init fails", res.State)
+	}
+
+	lines := strings.Split(strings.TrimSpace(logBuf.String()), "\n")
+	if len(lines) != 2 {
+		t.Fatalf("log lines = %d, want 2 (metrics_init_failed + claim_completed):\n%s", len(lines), logBuf.String())
+	}
+	var initRec map[string]any
+	if err := json.Unmarshal([]byte(lines[0]), &initRec); err != nil {
+		t.Fatalf("unmarshal init warning: %v", err)
+	}
+	if initRec["event_name"] != "collector.metrics_init_failed" {
+		t.Errorf("event_name = %v, want collector.metrics_init_failed", initRec["event_name"])
+	}
+	if initRec["severity_text"] != "WARN" {
+		t.Errorf("severity_text = %v, want WARN", initRec["severity_text"])
+	}
+}
+
+func TestEffectiveMaxResultBytes(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name   string
+		config map[string]any
+		want   int
+	}{
+		{"nil config", nil, DefaultMaxResultBytes},
+		{"no limits", map[string]any{"targets": []any{}}, DefaultMaxResultBytes},
+		{"zero limit", map[string]any{"limits": map[string]any{"maxResultBytes": float64(0)}}, DefaultMaxResultBytes},
+		{"custom limit", map[string]any{"limits": map[string]any{"maxResultBytes": float64(4096)}}, 4096},
+		{"negative limit", map[string]any{"limits": map[string]any{"maxResultBytes": float64(-1)}}, DefaultMaxResultBytes},
+		{"over ceiling", map[string]any{"limits": map[string]any{"maxResultBytes": float64(maxResultBytesCeiling + 1)}}, DefaultMaxResultBytes},
+		{"wrong type", map[string]any{"limits": "bad"}, DefaultMaxResultBytes},
+		{"unmarshalable", map[string]any{"bad": make(chan int)}, DefaultMaxResultBytes},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if got := EffectiveMaxResultBytes(tc.config); got != tc.want {
+				t.Fatalf("EffectiveMaxResultBytes() = %d, want %d", got, tc.want)
+			}
+		})
 	}
 }

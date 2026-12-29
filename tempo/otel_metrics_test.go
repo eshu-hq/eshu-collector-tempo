@@ -280,3 +280,148 @@ func TestClaimedSourceRecordsErrorSpansOnFailure(t *testing.T) {
 		}
 	}
 }
+
+func TestOTelMetricsEnforcesClosedSetLabelAllowlists(t *testing.T) {
+	t.Parallel()
+
+	reader := sdkmetric.NewManualReader()
+	mp := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader))
+	defer func() { _ = mp.Shutdown(context.Background()) }()
+
+	rec, err := NewOTelMetrics(mp.Meter("tempo-hostile-test"))
+	if err != nil {
+		t.Fatalf("NewOTelMetrics() error = %v", err)
+	}
+
+	hostileValues := []string{
+		"https://tempo.internal/secret",
+		"Bearer CANARY-METRIC-TOKEN",
+		"tenant-canary-99",
+		"arbitrary_status_class",
+		"observability.foreign_fact_kind",
+		"secret_fact_kind",
+	}
+
+	// Hostile providers and status classes must collapse to "unknown".
+	rec.RecordFetch("https://tempo.internal/secret", "arbitrary_status_class", 10*time.Millisecond)
+	rec.RecordFetch("Bearer CANARY-METRIC-TOKEN", "http 500 body=secret", 20*time.Millisecond)
+	rec.RecordFetch("", "", 5*time.Millisecond)
+
+	// Every valid closed-set status class must pass through unchanged.
+	for _, sc := range []string{
+		"success",
+		FailureRetryable,
+		FailureRateLimited,
+		FailureAuthDenied,
+		FailureTerminal,
+	} {
+		rec.RecordFetch(ProviderTempo, sc, 15*time.Millisecond)
+	}
+
+	rec.RecordRateLimited("tenant-canary-99", 2)
+	rec.RecordRedactions("https://tempo.internal/secret", 3)
+	rec.RecordRetries("Bearer CANARY-METRIC-TOKEN", 1)
+	rec.RecordStale("tenant-canary-99", 1)
+	rec.RecordHighCardinalityRejected("https://tempo.internal/secret", 4)
+
+	// Unknown fact kinds must be skipped completely; all 4 manifest kinds pass.
+	rec.RecordFactsEmitted("tenant-canary-99", map[string]int64{
+		KindSourceInstance:                1,
+		KindObservedTraceSignal:           2,
+		KindCoverageWarning:               3,
+		KindServiceGraphEdge:              4,
+		"observability.foreign_fact_kind": 99,
+		"secret_fact_kind":                42,
+		"":                                7,
+	})
+
+	var rm metricdata.ResourceMetrics
+	if err := reader.Collect(context.Background(), &rm); err != nil {
+		t.Fatalf("ManualReader.Collect() error = %v", err)
+	}
+	tel, err := sdkotel.ConvertResourceMetrics(rm)
+	if err != nil {
+		t.Fatalf("ConvertResourceMetrics() error = %v", err)
+	}
+	if tel == nil {
+		t.Fatal("ConvertResourceMetrics() = nil, want telemetry")
+	}
+	if err := tel.Validate(); err != nil {
+		t.Fatalf("Telemetry.Validate() error = %v", err)
+	}
+
+	allowedProviders := map[string]bool{ProviderTempo: true, "unknown": true}
+	allowedStatus := map[string]bool{
+		"success":          true,
+		FailureRetryable:   true,
+		FailureRateLimited: true,
+		FailureAuthDenied:  true,
+		FailureTerminal:    true,
+		"unknown":          true,
+	}
+	allowedFactKinds := map[string]bool{
+		KindSourceInstance:      true,
+		KindObservedTraceSignal: true,
+		KindCoverageWarning:     true,
+		KindServiceGraphEdge:    true,
+	}
+
+	seenStatus := map[string]bool{}
+	seenFactKinds := map[string]float64{}
+	checkLabels := func(metricName string, labels map[string]string) {
+		for k, v := range labels {
+			for _, hostile := range hostileValues {
+				if strings.Contains(v, hostile) {
+					t.Errorf("%s label %q leaked hostile value %q: %q", metricName, k, hostile, v)
+				}
+			}
+		}
+		if p, ok := labels[attrProvider]; ok && !allowedProviders[p] {
+			t.Errorf("%s provider label = %q, outside closed set", metricName, p)
+		}
+		if sc, ok := labels[attrStatusClass]; ok {
+			if !allowedStatus[sc] {
+				t.Errorf("%s status_class label = %q, outside closed set", metricName, sc)
+			}
+			seenStatus[sc] = true
+		}
+		if fk, ok := labels[attrFactKind]; ok && !allowedFactKinds[fk] {
+			t.Errorf("%s fact_kind label = %q, outside manifest allowlist", metricName, fk)
+		}
+	}
+
+	for _, c := range tel.Counters {
+		checkLabels(c.Name, c.Labels)
+		if c.Name == MetricFactsEmittedTotal {
+			seenFactKinds[c.Labels[attrFactKind]] += c.Value
+		}
+		if c.Name == MetricProviderRequestsTotal && c.Labels[attrProvider] == "unknown" && c.Labels[attrStatusClass] == "unknown" {
+			if c.Value != 3 {
+				t.Errorf("unknown provider/status_class counter = %v, want 3", c.Value)
+			}
+		}
+	}
+	for _, h := range tel.Histograms {
+		checkLabels(h.Name, h.Labels)
+	}
+
+	for sc := range allowedStatus {
+		if !seenStatus[sc] {
+			t.Errorf("missing expected status_class %q in recorded series", sc)
+		}
+	}
+	wantFacts := map[string]float64{
+		KindSourceInstance:      1,
+		KindObservedTraceSignal: 2,
+		KindCoverageWarning:     3,
+		KindServiceGraphEdge:    4,
+	}
+	if len(seenFactKinds) != len(wantFacts) {
+		t.Fatalf("recorded fact kinds = %v, want %v", seenFactKinds, wantFacts)
+	}
+	for kind, want := range wantFacts {
+		if got := seenFactKinds[kind]; got != want {
+			t.Errorf("fact_kind %q count = %v, want %v", kind, got, want)
+		}
+	}
+}

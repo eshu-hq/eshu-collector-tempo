@@ -48,7 +48,7 @@ Provider outcomes map to results like this. Keep the list near your dashboards:
 - A bad activation fails terminal as `invalid_config` before provider contact.
 - An oversized result fails terminal as `result_too_large` against `limits.maxResultBytes`.
 
-Each claim writes one canonical `telemetrycontract.NewLogger` JSON record to `stderr` for both successful and failed claims, including W3C `trace_id` and `span_id` correlation when trace context is present. It carries claim identity, bounded counts, and failure vocabulary only — never a token, tenant ID, target URL, TraceQL query, or provider response body. `stdout` stays strictly reserved for the single `collector.Result` JSON payload.
+Each claim writes one `collector.claim_completed` record per claim (plus a bounded warning record if telemetry collection or the stdout write fails) as canonical `telemetrycontract.NewLogger` JSON on `stderr` for both successful and failed claims, including W3C `trace_id` and `span_id` correlation when trace context is present. It carries claim identity, bounded counts, and failure vocabulary only — never a token, tenant ID, target URL, TraceQL query, or provider response body. `stdout` stays strictly reserved for the single `collector.Result` JSON payload.
 
 Metrics and traces run through `github.com/eshu-hq/eshu-sdk/otel` (`BootstrapCollector`): live `eshu_dp_tempo_*` counters and histograms are recorded in-process and relayed to the host in `Result.Telemetry`, and bounded `collector.claimed_run`, `tempo.observe`, and `tempo.fetch` spans flush over OTLP when `OTEL_EXPORTER_OTLP_ENDPOINT` is configured (bounded non-fatal shutdown). See the [Telemetry reference](../reference/telemetry.md) for the full metric, span, log, and environment-variable contract.
 

@@ -62,7 +62,7 @@ func (h Handler) getenv(key string) string {
 	return ""
 }
 
-func (h Handler) metricsRecorder() tempo.MetricsRecorder {
+func (h Handler) metricsRecorder(ctx context.Context, logger *slog.Logger) tempo.MetricsRecorder {
 	if h.Metrics != nil {
 		return h.Metrics
 	}
@@ -70,6 +70,13 @@ func (h Handler) metricsRecorder() tempo.MetricsRecorder {
 		recorder, err := tempo.NewOTelMetrics(h.Meter)
 		if err == nil {
 			return recorder
+		}
+		if logger != nil {
+			logger.WarnContext(ctx, "initialize OpenTelemetry metrics failed; discarding metrics",
+				telemetrycontract.EventAttr("collector.metrics_init_failed"),
+				slog.String(telemetrycontract.LogKeyCollectorKind, CollectorKind),
+				slog.String("error", err.Error()),
+			)
 		}
 	}
 	return tempo.DiscardMetrics()
@@ -115,7 +122,7 @@ func (h Handler) Handle(ctx context.Context, request Request) sdk.Result {
 		Targets:             parsed.targets,
 		ClientFactory:       h.ClientFactory,
 		Now:                 h.Now,
-		Metrics:             h.metricsRecorder(),
+		Metrics:             h.metricsRecorder(ctx, logger),
 		Tracer:              h.Tracer,
 	})
 	if err != nil {

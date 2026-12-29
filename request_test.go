@@ -5,6 +5,7 @@ package collector
 
 import (
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -149,5 +150,80 @@ func TestParseRequestHandlesTraceContext(t *testing.T) {
 	}
 	if strings.Contains(err.Error(), badSecret) {
 		t.Fatalf("ParseRequest(invalid traceparent) leaked input in error: %v", err)
+	}
+}
+
+// TestParseRequestRedactsProtocolAndCollectorKindErrors proves untrusted
+// protocol_version, contract.protocol_version, and claim.collector_kind values
+// never leak into error messages while preserving the underlying cause on the
+// error chain.
+func TestParseRequestRedactsProtocolAndCollectorKindErrors(t *testing.T) {
+	t.Parallel()
+
+	base, err := marshalRequestForTest()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cases := []struct {
+		name    string
+		canary  string
+		wantMsg string
+		mutate  func(map[string]any, string)
+	}{
+		{
+			name:    "protocol_version",
+			canary:  "CANARY-PROTO-SECRET-1",
+			wantMsg: "protocol_version is unsupported",
+			mutate: func(doc map[string]any, canary string) {
+				doc["protocol_version"] = canary
+			},
+		},
+		{
+			name:    "contract.protocol_version",
+			canary:  "CANARY-CONTRACT-PROTO-SECRET-2",
+			wantMsg: "contract protocol_version is unsupported",
+			mutate: func(doc map[string]any, canary string) {
+				doc["contract"].(map[string]any)["protocol_version"] = canary
+			},
+		},
+		{
+			name:    "claim.collector_kind",
+			canary:  "CANARY-COLLECTOR-KIND-SECRET-3",
+			wantMsg: "claim.collector_kind is unsupported",
+			mutate: func(doc map[string]any, canary string) {
+				doc["claim"].(map[string]any)["collector_kind"] = canary
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			var doc map[string]any
+			if err := json.Unmarshal([]byte(base), &doc); err != nil {
+				t.Fatal(err)
+			}
+			tc.mutate(doc, tc.canary)
+			mutated, err := json.Marshal(doc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = ParseRequest(stringReader(string(mutated)))
+			if err == nil {
+				t.Fatalf("ParseRequest(%s) error = nil, want rejection", tc.name)
+			}
+			if err.Error() != tc.wantMsg {
+				t.Fatalf("ParseRequest(%s) error = %q, want %q", tc.name, err.Error(), tc.wantMsg)
+			}
+			if strings.Contains(err.Error(), tc.canary) {
+				t.Fatalf("ParseRequest(%s) error leaked canary %q: %v", tc.name, tc.canary, err)
+			}
+			var redacted redactedError
+			if !errors.As(err, &redacted) || redacted.Unwrap() == nil {
+				t.Fatalf("ParseRequest(%s) did not wrap underlying cause in redactedError: %v", tc.name, err)
+			}
+		})
 	}
 }
