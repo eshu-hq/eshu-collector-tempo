@@ -11,6 +11,12 @@ import (
 
 	"github.com/eshu-hq/eshu-sdk/collector"
 	"github.com/eshu-hq/eshu-sdk/collector/transport"
+	"github.com/eshu-hq/eshu-sdk/runtimecontract/telemetrycontract"
+	"github.com/eshu-hq/eshu-sdk/runtimecontract/telemetrycontract/observability"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
+	"go.opentelemetry.io/otel/trace/noop"
 )
 
 type targetRuntime struct {
@@ -25,15 +31,16 @@ type targetRuntime struct {
 // Authorization is host-enforced at emission, so Collect carries no grant
 // material.
 //
-// Telemetry note: the in-tree producer spans tempo.observe/tempo.fetch on
-// core-owned tracers. This package has no tracer; the host observes the
-// Collect call itself, and per-signal counters flow through the
-// MetricsRecorder seam.
+// Telemetry note: when SourceConfig.Tracer is wired, Collect emits bounded
+// tempo.observe and tempo.fetch spans with low-cardinality attributes only
+// (never secrets, URLs, TraceQL queries, or raw spans). Per-signal
+// eshu_dp_tempo_* counters and histograms flow through SourceConfig.Metrics.
 type ClaimedSource struct {
 	collectorInstanceID string
 	targets             map[string]targetRuntime
 	now                 func() time.Time
 	recorder            MetricsRecorder
+	tracer              trace.Tracer
 }
 
 // NewClaimedSource validates configuration and builds a claim-driven Tempo
@@ -74,12 +81,24 @@ func NewClaimedSource(config SourceConfig) (*ClaimedSource, error) {
 	if len(targets) == 0 {
 		return nil, fmt.Errorf("at least one enabled tempo target is required")
 	}
+	tracer := config.Tracer
+	if tracer == nil {
+		tracer = noop.NewTracerProvider().Tracer("")
+	}
 	return &ClaimedSource{
 		collectorInstanceID: collectorID,
 		targets:             targets,
 		now:                 now,
 		recorder:            config.Metrics,
+		tracer:              tracer,
 	}, nil
+}
+
+func (s *ClaimedSource) spanTracer() trace.Tracer {
+	if s == nil || s.tracer == nil {
+		return noop.NewTracerProvider().Tracer("")
+	}
+	return s.tracer
 }
 
 // Collect binds one host claim to its configured target, fetches bounded
@@ -92,7 +111,16 @@ func (s *ClaimedSource) Collect(
 	ctx context.Context,
 	claim collector.Claim,
 ) (collector.Result, error) {
+	tracer := s.spanTracer()
+	observeCtx, observeSpan := tracer.Start(ctx, observability.SpanTempoObserve, trace.WithAttributes(
+		attribute.String(attrProvider, ProviderTempo),
+		attribute.String(telemetrycontract.MetricDimensionCollectorKind, CollectorKind),
+	))
+	defer observeSpan.End()
+
 	if strings.TrimSpace(claim.InstanceID) != s.collectorInstanceID {
+		observeSpan.SetAttributes(attribute.String("failure_class", "invalid_claim"))
+		observeSpan.SetStatus(codes.Error, "invalid_claim")
 		return collector.Result{}, fmt.Errorf(
 			"tempo work item collector_instance_id %q does not match source %q",
 			claim.InstanceID,
@@ -100,6 +128,8 @@ func (s *ClaimedSource) Collect(
 		)
 	}
 	if claim.CollectorKind != "" && claim.CollectorKind != CollectorKind {
+		observeSpan.SetAttributes(attribute.String("failure_class", "invalid_claim"))
+		observeSpan.SetStatus(codes.Error, "invalid_claim")
 		return collector.Result{}, fmt.Errorf("tempo source cannot collect %q work items", claim.CollectorKind)
 	}
 	// Strict source_system binding: the SDK host validator requires every
@@ -107,26 +137,64 @@ func (s *ClaimedSource) Collect(
 	// producer only emits tempo evidence. A foreign or blank value can
 	// never be admitted, so it fails closed here instead of at commit.
 	if claim.SourceSystem != CollectorKind {
+		observeSpan.SetAttributes(attribute.String("failure_class", "invalid_claim"))
+		observeSpan.SetStatus(codes.Error, "invalid_claim")
 		return collector.Result{}, fmt.Errorf("tempo source cannot collect %q source_system claims", claim.SourceSystem)
 	}
 	if strings.TrimSpace(claim.GenerationID) == "" {
+		observeSpan.SetAttributes(attribute.String("failure_class", "invalid_claim"))
+		observeSpan.SetStatus(codes.Error, "invalid_claim")
 		return collector.Result{}, fmt.Errorf("tempo work item generation_id is required")
 	}
 	target, ok := s.targets[strings.TrimSpace(claim.Scope.ID)]
 	if !ok {
+		observeSpan.SetAttributes(attribute.String("failure_class", FailureRetryable))
+		observeSpan.SetStatus(codes.Error, FailureRetryable)
 		err := fmt.Errorf("tempo target scope_id is not configured")
 		return collector.Result{}, transport.NewProviderFailure("tempo", transport.FailureRetryable, false, err)
 	}
 
+	fetchCtx, fetchSpan := tracer.Start(observeCtx, observability.SpanTempoFetch, trace.WithAttributes(
+		attribute.String(attrProvider, ProviderTempo),
+	))
 	startedAt := s.now().UTC()
-	result, err := target.client.CollectObservedMetadata(ctx, target.config)
+	result, err := target.client.CollectObservedMetadata(fetchCtx, target.config)
 	if err != nil {
 		failure := classifiedProviderFailure(err)
+		fetchAttrs := []attribute.KeyValue{
+			attribute.String("failure_class", failure.FailureClass()),
+			attribute.Int("retries", result.Stats.Retries),
+		}
+		if op := failure.FailureOperation(); op != "" {
+			fetchAttrs = append(fetchAttrs, attribute.String("operation", op))
+		}
+		fetchSpan.SetAttributes(fetchAttrs...)
+		fetchSpan.SetStatus(codes.Error, failure.FailureClass())
+		fetchSpan.End()
+
+		observeSpan.SetAttributes(attribute.String("failure_class", failure.FailureClass()))
+		observeSpan.SetStatus(codes.Error, failure.FailureClass())
+
 		s.recordFetch(target.config, failure.FailureClass(), startedAt)
 		s.recordRateLimit(target.config, failure)
 		s.recordRetries(target.config, result.Stats.Retries)
 		return collector.Result{}, failure
 	}
+	fetchSpan.SetAttributes(
+		attribute.Int("pages_fetched", result.Stats.PagesFetched),
+		attribute.Int("signals", len(result.Signals)),
+		attribute.Int("service_graph_edges", len(result.ServiceGraphEdges)),
+		attribute.Int("warnings", len(result.Warnings)),
+		attribute.Int("retries", result.Stats.Retries),
+		attribute.Int("rate_limits", result.Stats.RateLimits),
+		attribute.Int("redactions", result.Stats.Redactions),
+		attribute.Int("stale", result.Stats.Stale),
+		attribute.Int("high_cardinality_rejected", result.Stats.HighCardinalityRejected),
+		attribute.Bool("partial", result.Stats.Partial),
+		attribute.Bool("truncated", result.Stats.Truncated),
+	)
+	fetchSpan.SetStatus(codes.Ok, "")
+	fetchSpan.End()
 
 	now := s.now().UTC()
 	observedAt := result.ObservedAt.UTC()
@@ -137,6 +205,8 @@ func (s *ClaimedSource) Collect(
 
 	facts, err := s.envelopes(claim, target.config, result, observedAt)
 	if err != nil {
+		observeSpan.SetAttributes(attribute.String("failure_class", "fact_invalid"))
+		observeSpan.SetStatus(codes.Error, "fact_invalid")
 		return collector.Result{}, err
 	}
 	s.recordFacts(target.config, facts)
@@ -146,7 +216,16 @@ func (s *ClaimedSource) Collect(
 	s.recordStale(target.config, result.Stats.Stale)
 	s.recordHighCardinality(target.config, result.Stats.HighCardinalityRejected)
 	s.recordFetch(target.config, "success", startedAt)
-	return s.result(claim, observedAt, result.Stats, len(result.Warnings), facts), nil
+	wireResult := s.result(claim, observedAt, result.Stats, len(result.Warnings), facts)
+	observeSpan.SetAttributes(
+		attribute.String("state", string(wireResult.State)),
+		attribute.Int("fact_count", len(facts)),
+		attribute.Int("warning_count", len(result.Warnings)),
+		attribute.Bool("partial", result.Stats.Partial),
+		attribute.Bool("truncated", result.Stats.Truncated),
+	)
+	observeSpan.SetStatus(codes.Ok, "")
+	return wireResult, nil
 }
 
 func evaluateStaleness(target TargetConfig, now, observedAt time.Time, result *CollectionResult) {

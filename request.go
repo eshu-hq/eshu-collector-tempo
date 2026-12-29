@@ -22,10 +22,23 @@ const MaxRequestBytes = 1 << 20
 // Request is the bounded JSON document the extension host writes to stdin. It
 // matches the host's extension request wire shape.
 type Request struct {
-	ProtocolVersion string         `json:"protocol_version"`
-	Claim           sdk.Claim      `json:"claim"`
-	Contract        sdk.Contract   `json:"contract"`
-	Config          map[string]any `json:"config,omitempty"`
+	ProtocolVersion string            `json:"protocol_version"`
+	Claim           sdk.Claim         `json:"claim"`
+	Contract        sdk.Contract      `json:"contract"`
+	Config          map[string]any    `json:"config,omitempty"`
+	TraceContext    *sdk.TraceContext `json:"trace_context,omitempty"`
+}
+
+// SDKRequest converts this wire request into the published collector SDK
+// Request shape expected by eshu-sdk/otel BootstrapCollector.
+func (r Request) SDKRequest() sdk.Request {
+	return sdk.Request{
+		ProtocolVersion: r.ProtocolVersion,
+		Claim:           r.Claim,
+		Contract:        r.Contract,
+		Config:          r.Config,
+		TraceContext:    r.TraceContext,
+	}
 }
 
 // ParseRequest decodes and validates one host request. It reads at most
@@ -58,6 +71,9 @@ func ParseRequest(r io.Reader) (Request, error) {
 		return Request{}, fmt.Errorf("contract protocol_version %q is unsupported", request.Contract.ProtocolVersion)
 	}
 	if err := validateRequestClaim(request.Claim); err != nil {
+		return Request{}, err
+	}
+	if err := request.TraceContext.Validate(); err != nil {
 		return Request{}, err
 	}
 	return request, nil

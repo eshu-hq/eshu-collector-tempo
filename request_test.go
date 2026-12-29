@@ -96,3 +96,58 @@ func TestParseRequestTrimsProtocolVersionWhitespace(t *testing.T) {
 		t.Fatalf("ParseRequest(padded foreign protocol_version) error = %v, want protocol_version rejection", err)
 	}
 }
+
+// TestParseRequestHandlesTraceContext proves valid W3C trace_context decodes
+// and propagates through SDKRequest, while malformed trace_context fails closed
+// without echoing untrusted input.
+func TestParseRequestHandlesTraceContext(t *testing.T) {
+	t.Parallel()
+
+	const wantTP = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+	const wantTS = "eshu=1"
+
+	raw, err := json.Marshal(Request{
+		ProtocolVersion: sdk.ProtocolVersionV1Alpha1,
+		Claim: sdk.Claim{
+			ComponentID:   ComponentID,
+			InstanceID:    "tempo-primary",
+			CollectorKind: CollectorKind,
+			SourceSystem:  CollectorKind,
+			Scope:         sdk.Scope{ID: "tempo:trace:example-prod", Kind: "trace_source"},
+			SourceRunID:   "run-1",
+			GenerationID:  "tempo:generation-9",
+			WorkItemID:    "work-1",
+			FencingToken:  "7",
+			Attempt:       1,
+			Deadline:      time.Now().Add(time.Hour).UTC(),
+			ConfigHandle:  "component-config:tempo",
+		},
+		Contract: Contract(),
+		Config:   map[string]any{},
+		TraceContext: &sdk.TraceContext{
+			Traceparent: wantTP,
+			Tracestate:  wantTS,
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req, err := ParseRequest(stringReader(string(raw)))
+	if err != nil {
+		t.Fatalf("ParseRequest(valid trace_context) error = %v", err)
+	}
+	sdkReq := req.SDKRequest()
+	if sdkReq.TraceContext == nil || sdkReq.TraceContext.Traceparent != wantTP || sdkReq.TraceContext.Tracestate != wantTS {
+		t.Fatalf("SDKRequest().TraceContext = %+v, want (%q, %q)", sdkReq.TraceContext, wantTP, wantTS)
+	}
+
+	const badSecret = "bad-secret-traceparent-value"
+	badRaw := strings.Replace(string(raw), wantTP, badSecret, 1)
+	_, err = ParseRequest(stringReader(badRaw))
+	if err == nil {
+		t.Fatal("ParseRequest(invalid traceparent) error = nil, want rejection")
+	}
+	if strings.Contains(err.Error(), badSecret) {
+		t.Fatalf("ParseRequest(invalid traceparent) leaked input in error: %v", err)
+	}
+}

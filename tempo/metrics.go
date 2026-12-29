@@ -7,12 +7,10 @@ import (
 	"time"
 )
 
-// MetricsRecorder is the host-wired seam for collector telemetry. The
-// in-tree producer records eshu_dp_tempo_* signals on core-owned
-// instruments; those instruments stay core-owned after extraction. The
-// extracted producer records the same call sites against this minimal
-// interface so a host can adapt them to its own signals. A nil recorder
-// disables recording. DiscardMetrics returns the no-op recorder.
+// MetricsRecorder is the collector telemetry seam for eshu_dp_tempo_*
+// counters and histograms. NewOTelMetrics binds every method to an
+// OpenTelemetry Meter so metrics flow through collector.Result.Telemetry. A
+// nil recorder disables recording; DiscardMetrics returns the no-op recorder.
 type MetricsRecorder interface {
 	// RecordFetch records one bounded provider request and its latency.
 	RecordFetch(provider string, statusClass string, latency time.Duration)

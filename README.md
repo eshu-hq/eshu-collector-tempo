@@ -59,6 +59,7 @@ On Grafana Cloud, issue an Access Policy token with only the `traces:read` scope
 - [Architecture](docs/architecture/README.md): how tags become facts.
 - [Configuration](docs/reference/configuration.md): every activation setting.
 - [Facts](docs/reference/facts.md): the four emitted kinds and SDK pins.
+- [Telemetry](docs/reference/telemetry.md): `eshu_dp_tempo_*` metrics, spans, W3C trace propagation, and canonical `stderr` logs.
 - [Operations](docs/guides/operations.md): install, seed, deadlines, troubleshooting.
 
 ## Sibling repos

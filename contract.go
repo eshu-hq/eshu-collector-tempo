@@ -10,6 +10,12 @@ import (
 )
 
 const (
+	// ServiceName is the canonical OpenTelemetry service.name for this collector.
+	ServiceName = "eshu-collector-tempo"
+	// Version is the component package version mirrored in manifest.yaml.
+	Version = "0.2.0"
+	// MetricsPrefix is the manifest-declared metric prefix for Tempo metrics.
+	MetricsPrefix = tempo.MetricPrefix
 	// ComponentID is the manifest identity of this collector. Keep it in sync
 	// with metadata.id in manifest.yaml.
 	ComponentID = "dev.eshu.collector.tempo"

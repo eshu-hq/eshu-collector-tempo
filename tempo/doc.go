@@ -18,5 +18,8 @@
 // Fact payloads use the pinned
 // github.com/eshu-hq/eshu-sdk/factschema module. HTTP transport and
 // failure classification come from the pinned
-// github.com/eshu-hq/eshu-sdk/collector/transport package.
+// github.com/eshu-hq/eshu-sdk/collector/transport package. Live
+// eshu_dp_tempo_* metrics (NewOTelMetrics) and bounded tempo.observe and
+// tempo.fetch spans flow through OpenTelemetry interfaces wired by the
+// collector entrypoint.
 package tempo
