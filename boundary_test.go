@@ -20,7 +20,8 @@ const coreModulePath = "github.com/eshu-hq/eshu/go"
 // TestImportBoundaryRejectsCoreAndCrossCollectorImports is the CI gate that
 // keeps a standalone collector repository standalone: no Eshu internal
 // implementation imports and no cross-collector implementation imports. Only
-// the published SDK modules plus the standard library and yaml are allowed.
+// the published SDK modules plus go.opentelemetry.io/otel, the standard
+// library, and yaml are allowed.
 // The self-import prefix is derived from go.mod so renaming the module can
 // never desync this allowlist.
 func TestImportBoundaryRejectsCoreAndCrossCollectorImports(t *testing.T) {
@@ -40,6 +41,9 @@ func allowedImportPrefixes(module string) []string {
 		module,
 		"github.com/eshu-hq/eshu-sdk/collector",
 		"github.com/eshu-hq/eshu-sdk/factschema",
+		"github.com/eshu-hq/eshu-sdk/otel",
+		"github.com/eshu-hq/eshu-sdk/runtimecontract",
+		"go.opentelemetry.io/otel",
 		"gopkg.in/yaml.v3",
 	}
 }

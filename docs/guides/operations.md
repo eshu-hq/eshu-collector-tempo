@@ -48,9 +48,9 @@ Provider outcomes map to results like this. Keep the list near your dashboards:
 - A bad activation fails terminal as `invalid_config` before provider contact.
 - An oversized result fails terminal as `result_too_large` against `limits.maxResultBytes`.
 
-Each claim also writes one JSON diagnostic line to stderr. It's genuinely useful locally and in tests, and it carries claim identity and failure vocabulary only, never a token, a URL, or a provider body. The host's process runner drops the text in production, so treat it as a debugging aid, not a log stream.
+Each claim writes one `collector.claim_completed` record per claim (plus a bounded warning record if telemetry collection or the stdout write fails) as canonical `telemetrycontract.NewLogger` JSON on `stderr` for both successful and failed claims, including W3C `trace_id` and `span_id` correlation when trace context is present. It carries claim identity, bounded counts, and failure vocabulary only — never a token, tenant ID, target URL, TraceQL query, or provider response body. `stdout` stays strictly reserved for the single `collector.Result` JSON payload.
 
-Metrics, plainly: the manifest declares `telemetry.metricsPrefix: eshu_dp_tempo_`, though this binary emits no metrics directly yet. Counters record against an internal seam, the claim result's failure class is your operator signal, and the host adapts per-claim counters into its own signals if it wants them.
+Metrics and traces run through `github.com/eshu-hq/eshu-sdk/otel` (`BootstrapCollector`): live `eshu_dp_tempo_*` counters and histograms are recorded in-process and relayed to the host in `Result.Telemetry`, and bounded `collector.claimed_run`, `tempo.observe`, and `tempo.fetch` spans flush over OTLP when `OTEL_EXPORTER_OTLP_ENDPOINT` is configured (bounded non-fatal shutdown). See the [Telemetry reference](../reference/telemetry.md) for the full metric, span, log, and environment-variable contract.
 
 ## Troubleshooting, in the order we'd try it
 
@@ -83,8 +83,11 @@ Copied from `go.mod`, which wins any disagreement. No `replace` directives.
 
 | Module | Pin |
 | --- | --- |
-| `github.com/eshu-hq/eshu-sdk/collector` | `v0.3.0` |
+| `github.com/eshu-hq/eshu-sdk/collector` | `v0.5.0` |
 | `github.com/eshu-hq/eshu-sdk/factschema` | `v0.2.0` |
+| `github.com/eshu-hq/eshu-sdk/otel` | `v0.1.0` |
+| `github.com/eshu-hq/eshu-sdk/runtimecontract` | `v0.5.0` |
+| `go.opentelemetry.io/otel` | `v1.48.0` |
 | `gopkg.in/yaml.v3` | `v3.0.1` |
 
 Go `1.26.12`, per `go.mod`. One leftover gap: older notes flagged that the pinned `factschema` line had no per-kind schema-version helper, so the locked `1.0.0` map lives in `tempo/schema.go`. Check that file before you assume the SDK provides one now.

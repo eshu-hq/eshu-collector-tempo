@@ -44,8 +44,7 @@ spec:
         - 1.0.0
       sourceConfidence:
         - reported
-  # Prefix reserved for host-adapted telemetry. The binary itself emits no
-  # metrics directly; per-claim counters travel inside the SDK result and
-  # failure classes remain the operator signal.
+  # Prefix for eshu_dp_tempo_* OpenTelemetry metrics recorded in-process via
+  # eshu-sdk/otel BootstrapCollector and relayed to the host in Result.Telemetry.
   telemetry:
     metricsPrefix: eshu_dp_tempo_
