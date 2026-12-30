@@ -52,6 +52,11 @@ func TestDefaultHTTPClientDoesNotFollowRedirects(t *testing.T) {
 			}))
 			defer redirector.Close()
 
+			const (
+				testToken  = "test-token"
+				testTenant = "test-tenant"
+			)
+
 			// Nil Client exercises the production default in NewHTTPClient.
 			client, err := NewHTTPClient(HTTPClientConfig{BaseURL: redirector.URL})
 			if err != nil {
@@ -61,8 +66,8 @@ func TestDefaultHTTPClientDoesNotFollowRedirects(t *testing.T) {
 				ScopeID:    "tempo-prod",
 				InstanceID: "tempo-main",
 				BaseURL:    redirector.URL,
-				Token:      "test-token",
-				TenantID:   "test-tenant",
+				Token:      testToken,
+				TenantID:   testTenant,
 			})
 			var httpErr ProviderHTTPError
 			if !errors.As(err, &httpErr) || httpErr.StatusCode != status {
@@ -74,11 +79,12 @@ func TestDefaultHTTPClientDoesNotFollowRedirects(t *testing.T) {
 			if redirectorHits != 1 {
 				t.Fatalf("redirector received %d requests, want 1", redirectorHits)
 			}
-			if redirectorAuth != "Bearer test-token" {
-				t.Fatalf("redirector Authorization = %q, want %q", redirectorAuth, "Bearer test-token")
+			wantAuth := "Bearer " + testToken
+			if redirectorAuth != wantAuth {
+				t.Fatalf("redirector Authorization = %q, want %q", redirectorAuth, wantAuth)
 			}
-			if redirectorTenant != "test-tenant" {
-				t.Fatalf("redirector X-Scope-OrgID = %q, want %q", redirectorTenant, "test-tenant")
+			if redirectorTenant != testTenant {
+				t.Fatalf("redirector X-Scope-OrgID = %q, want %q", redirectorTenant, testTenant)
 			}
 			if targetHits != 0 {
 				t.Fatalf("redirect target received %d requests, want 0 (redirect must not be followed)", targetHits)
