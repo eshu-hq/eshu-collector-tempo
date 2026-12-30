@@ -33,7 +33,7 @@ first, so a PR only pays for lanes its paths can affect, then calls
 `boundary`, and `gosec`; fixtures and embedded config select `test`;
 `Dockerfile` and manifest changes select `image`; dependency changes
 select `govulncheck`; workflow changes select `actionlint` plus the Go
-lanes. Check runs nest as `go-ci / <lane>`, so `go-ci / ci-complete`
+lanes; `docs-check` runs on every PR, including docs-only ones. Check runs nest as `go-ci / <lane>`, so `go-ci / ci-complete`
 is the only required check: it fails when a needed lane fails and
 passes when lanes were legitimately skipped (docs-only PRs).
 
