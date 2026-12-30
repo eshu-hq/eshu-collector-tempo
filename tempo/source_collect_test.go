@@ -308,6 +308,18 @@ func TestCollectClassifiesTerminalFailures(t *testing.T) {
 			wantClass:    FailureTerminal,
 			wantTerminal: true,
 		},
+		{
+			name:         "redirect 302 terminal",
+			err:          ProviderHTTPError{Provider: "tempo", StatusCode: http.StatusFound, Message: "redirect refused"},
+			wantClass:    FailureTerminal,
+			wantTerminal: true,
+		},
+		{
+			name:         "redirect 307 terminal",
+			err:          ProviderHTTPError{Provider: "tempo", StatusCode: http.StatusTemporaryRedirect, Message: "redirect refused"},
+			wantClass:    FailureTerminal,
+			wantTerminal: true,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -42,7 +42,9 @@ func NewHTTPClient(config HTTPClientConfig) (HTTPClient, error) {
 	}
 	client := config.Client
 	if client == nil {
-		client = transport.DefaultHTTPClient(defaultHTTPTimeout)
+		// NoRedirect refuses 3xx so a provider cannot forward the
+		// Authorization or X-Scope-OrgID headers to an unconfigured host.
+		client = transport.NoRedirectHTTPClient(defaultHTTPTimeout)
 	}
 	now := config.Now
 	if now == nil {

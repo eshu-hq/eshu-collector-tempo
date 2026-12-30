@@ -307,8 +307,9 @@ func (s *ClaimedSource) result(
 
 func classifiedProviderFailure(err error) ProviderFailure {
 	return transport.ClassifyProviderFailure("tempo", err, transport.StatusPolicy{
-		AuthDeniedClass: transport.FailureAuthDenied,
-		NotFoundClass:   transport.FailureTerminal,
+		AuthDeniedClass:   transport.FailureAuthDenied,
+		NotFoundClass:     transport.FailureTerminal,
+		TerminalRedirects: true,
 	}, transport.FailureRetryable)
 }
 
