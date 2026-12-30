@@ -10,6 +10,8 @@ import (
 	"time"
 
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
+
+	"github.com/eshu-hq/eshu-collector-tempo/tempo"
 )
 
 // validTarget returns the minimal token_env target the config tests reuse.
@@ -176,8 +178,9 @@ func TestParseSettingsRequiresTargets(t *testing.T) {
 // TestParseSettingsAcceptsLiveActivationEnvelope proves the host contract:
 // the activation config block arrives verbatim, including the shared
 // host-level limits stanza and the per-target provider key, with no grant
-// material. This is the literal ops-qa activation (eshu-hq/eshu#9172);
-// rejecting it fails production closed with config_invalid.
+// material. It mirrors the ops-qa activation shape (eshu-hq/eshu#9172) using
+// an https:// non-loopback base_url aligned with the HTTPS-unless-loopback
+// policy; rejecting it fails production closed with config_invalid.
 func TestParseSettingsAcceptsLiveActivationEnvelope(t *testing.T) {
 	t.Parallel()
 
@@ -185,7 +188,7 @@ func TestParseSettingsAcceptsLiveActivationEnvelope(t *testing.T) {
 		"provider":                "tempo",
 		"scope_id":                "tempo:ops-qa",
 		"instance_id":             "ops-qa",
-		"base_url":                "http://monitoring-tempo-query-frontend.monitoring.svc.cluster.local:3200",
+		"base_url":                "https://monitoring-tempo-query-frontend.monitoring.svc.cluster.local:3200",
 		"resource_limit":          float64(50),
 		"enabled":                 true,
 		"freshness_probe_enabled": true,
@@ -208,6 +211,9 @@ func TestParseSettingsAcceptsLiveActivationEnvelope(t *testing.T) {
 	}
 	if parsed.targets[0].ScopeID != "tempo:ops-qa" {
 		t.Fatalf("ScopeID = %q, want tempo:ops-qa", parsed.targets[0].ScopeID)
+	}
+	if _, err := tempo.NewHTTPClient(tempo.HTTPClientConfig{BaseURL: parsed.targets[0].BaseURL}); err != nil {
+		t.Fatalf("tempo.NewHTTPClient(%q) error = %v, want nil", parsed.targets[0].BaseURL, err)
 	}
 	if parsed.maxResultBytes != 3145728 {
 		t.Fatalf("maxResultBytes = %d, want 3145728 from the limits stanza", parsed.maxResultBytes)

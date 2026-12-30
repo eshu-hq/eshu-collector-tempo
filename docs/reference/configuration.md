@@ -12,7 +12,7 @@ One favor to ask before the tables: pick scope and instance IDs like you mean it
 | `targets[].provider` | Empty or `tempo`. Anything else fails closed, which catches copy-paste from sibling collectors. |
 | `targets[].scope_id` | Required. The claim scope selects the target by this value. |
 | `targets[].instance_id` | Required. Recorded as the fact source instance. |
-| `targets[].base_url` | Required. The Tempo API origin. |
+| `targets[].base_url` | Required. The Tempo API origin. Requires `https://` for all non-loopback hosts; `http://` is permitted only for loopback hosts (`localhost`, `127.0.0.0/8`, `::1`, e.g., local development or a loopback sidecar proxy). |
 | `targets[].path_prefix` | Optional, for Tempo mounted under a sub-path. |
 | `targets[].token_env` | Optional. Names the environment variable holding the token. Empty means unauthenticated Tempo, which is a legit setup. |
 | `targets[].tenant_id` | Optional literal tenant ID. |
