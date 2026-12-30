@@ -61,8 +61,8 @@ func TestDefaultHTTPClientDoesNotFollowRedirects(t *testing.T) {
 				ScopeID:    "tempo-prod",
 				InstanceID: "tempo-main",
 				BaseURL:    redirector.URL,
-				Token:      "token-secret",
-				TenantID:   "tenant-secret-prod",
+				Token:      "test-token",
+				TenantID:   "test-tenant",
 			})
 			var httpErr ProviderHTTPError
 			if !errors.As(err, &httpErr) || httpErr.StatusCode != status {
@@ -74,11 +74,11 @@ func TestDefaultHTTPClientDoesNotFollowRedirects(t *testing.T) {
 			if redirectorHits != 1 {
 				t.Fatalf("redirector received %d requests, want 1", redirectorHits)
 			}
-			if redirectorAuth != "Bearer token-secret" {
-				t.Fatalf("redirector Authorization = %q, want %q", redirectorAuth, "Bearer token-secret")
+			if redirectorAuth != "Bearer test-token" {
+				t.Fatalf("redirector Authorization = %q, want %q", redirectorAuth, "Bearer test-token")
 			}
-			if redirectorTenant != "tenant-secret-prod" {
-				t.Fatalf("redirector X-Scope-OrgID = %q, want %q", redirectorTenant, "tenant-secret-prod")
+			if redirectorTenant != "test-tenant" {
+				t.Fatalf("redirector X-Scope-OrgID = %q, want %q", redirectorTenant, "test-tenant")
 			}
 			if targetHits != 0 {
 				t.Fatalf("redirect target received %d requests, want 0 (redirect must not be followed)", targetHits)
