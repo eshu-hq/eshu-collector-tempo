@@ -52,6 +52,10 @@ Each claim writes one `collector.claim_completed` record per claim (plus a bound
 
 Metrics and traces run through `github.com/eshu-hq/eshu-sdk/otel` (`BootstrapCollector`): live `eshu_dp_tempo_*` counters and histograms are recorded in-process and relayed to the host in `Result.Telemetry`, and bounded `collector.claimed_run`, `tempo.observe`, and `tempo.fetch` spans flush over OTLP when `OTEL_EXPORTER_OTLP_ENDPOINT` is configured (bounded non-fatal shutdown). See the [Telemetry reference](../reference/telemetry.md) for the full metric, span, log, and environment-variable contract.
 
+## Transport security (HTTPS rollout)
+
+`targets[].base_url` requires `https://` for all non-loopback hosts. Cleartext `http://` is permitted only for loopback hosts (`localhost`, `127.0.0.0/8`, `::1`), such as local development or a loopback TLS-terminating sidecar proxy. Before upgrading an existing deployment whose activation points at a non-loopback `http://` endpoint, switch `base_url` to `https://` (or route through a loopback sidecar proxy) so client construction does not fail closed.
+
 ## Troubleshooting, in the order we'd try it
 
 Start with config. `invalid_config` almost always means a stray key or a casing slip in `limits`, so compare against the example. Remember that unknown fields fail closed on purpose.
@@ -83,7 +87,7 @@ Copied from `go.mod`, which wins any disagreement. No `replace` directives.
 
 | Module | Pin |
 | --- | --- |
-| `github.com/eshu-hq/eshu-sdk/collector` | `v0.5.0` |
+| `github.com/eshu-hq/eshu-sdk/collector` | `v0.6.0` |
 | `github.com/eshu-hq/eshu-sdk/factschema` | `v0.2.0` |
 | `github.com/eshu-hq/eshu-sdk/otel` | `v0.1.0` |
 | `github.com/eshu-hq/eshu-sdk/runtimecontract` | `v0.5.0` |
