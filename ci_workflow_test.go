@@ -13,9 +13,9 @@ import (
 )
 
 // reusableSHA pins the shared lane bodies: eshu-hq/.github
-// go-collector-ci v2. Re-verify with git ls-remote when auditing;
+// go-collector-ci v3. Re-verify with git ls-remote when auditing;
 // Dependabot github-actions proposes bumps, weekly grouped.
-const reusableSHA = "4d01ab90baf5dd77c21cc1ee6bdf701332613449"
+const reusableSHA = "84ec542767d3c917279e78f09f7a8b15092ce055"
 
 // callerPins are the only `uses:` references the thin caller may execute.
 // Each entry pairs the reference stem with its SHA and version comment, so
@@ -29,7 +29,7 @@ var callerPins = []struct {
 	{"dorny/paths-filter@", "ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d", "# v4"},
 	{"actions/download-artifact@", "9000827ccba6bdab643e8b6fd33ac0654aef8333", "# v8.0.2"},
 	{"github/codeql-action/upload-sarif@", "819595899d1cfe1cc8699600736abce75d59edb3", "# v4.39.6"},
-	{"eshu-hq/.github/.github/workflows/go-collector-ci.yml@", reusableSHA, "# v2"},
+	{"eshu-hq/.github/.github/workflows/go-collector-ci.yml@", reusableSHA, "# v3"},
 }
 
 // callerPinProblems returns every way raw breaks the caller pin contract:
@@ -82,8 +82,8 @@ func TestCIWorkflowPinsActionsByCommitSHA(t *testing.T) {
 	good := string(raw)
 	for name, mutate := range map[string]func(string) string{
 		// Moved-tag shape: the reusable floats instead of running pinned code.
-		"reusable floats on v2 tag": func(s string) string {
-			return strings.Replace(s, "go-collector-ci.yml@"+reusableSHA+" # v2", "go-collector-ci.yml@v2", 1)
+		"reusable floats on v3 tag": func(s string) string {
+			return strings.Replace(s, "go-collector-ci.yml@"+reusableSHA+" # v3", "go-collector-ci.yml@v3", 1)
 		},
 		// Wrong SHA: silently runs different upstream code.
 		"reusable wrong SHA": func(s string) string {
@@ -454,8 +454,8 @@ func TestGoCICallWiresThisReposGates(t *testing.T) {
 		uses string
 		with map[string]any
 	}{
-		// Floating reusable: PRs run whatever v2 moved to.
-		"reusable floats on v2 tag": {uses: "eshu-hq/.github/.github/workflows/go-collector-ci.yml@v2", with: clone()},
+		// Floating reusable: PRs run whatever v3 moved to.
+		"reusable floats on v3 tag": {uses: "eshu-hq/.github/.github/workflows/go-collector-ci.yml@v3", with: clone()},
 		"reusable wrong SHA":        {uses: "eshu-hq/.github/.github/workflows/go-collector-ci.yml@0000000000000000000000000000000000000000", with: clone()},
 	} {
 		if len(goCICallProblems(mutated.uses, mutated.with)) == 0 {
