@@ -4,6 +4,7 @@
 package tempo
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"sync"
@@ -22,7 +23,8 @@ func TestDefaultHTTPClientDoesNotFollowRedirects(t *testing.T) {
 			t.Parallel()
 
 			var mu sync.Mutex
-			var targetHits int
+			var redirectorHits, targetHits int
+			var redirectorAuth, redirectorTenant string
 			var leakedAuth, leakedTenant []string
 			target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				mu.Lock()
@@ -41,6 +43,11 @@ func TestDefaultHTTPClientDoesNotFollowRedirects(t *testing.T) {
 			defer target.Close()
 
 			redirector := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				mu.Lock()
+				redirectorHits++
+				redirectorAuth = r.Header.Get("Authorization")
+				redirectorTenant = r.Header.Get("X-Scope-OrgID")
+				mu.Unlock()
 				http.Redirect(w, r, target.URL+r.URL.RequestURI(), status)
 			}))
 			defer redirector.Close()
@@ -50,16 +57,29 @@ func TestDefaultHTTPClientDoesNotFollowRedirects(t *testing.T) {
 			if err != nil {
 				t.Fatalf("NewHTTPClient() error = %v, want nil", err)
 			}
-			_, _ = client.CollectObservedMetadata(t.Context(), TargetConfig{
+			_, err = client.CollectObservedMetadata(t.Context(), TargetConfig{
 				ScopeID:    "tempo-prod",
 				InstanceID: "tempo-main",
 				BaseURL:    redirector.URL,
 				Token:      "token-secret",
 				TenantID:   "tenant-secret-prod",
 			})
+			var httpErr ProviderHTTPError
+			if !errors.As(err, &httpErr) || httpErr.StatusCode != status {
+				t.Fatalf("CollectObservedMetadata() error = %v, want ProviderHTTPError with status %d", err, status)
+			}
 
 			mu.Lock()
 			defer mu.Unlock()
+			if redirectorHits != 1 {
+				t.Fatalf("redirector received %d requests, want 1", redirectorHits)
+			}
+			if redirectorAuth != "Bearer token-secret" {
+				t.Fatalf("redirector Authorization = %q, want %q", redirectorAuth, "Bearer token-secret")
+			}
+			if redirectorTenant != "tenant-secret-prod" {
+				t.Fatalf("redirector X-Scope-OrgID = %q, want %q", redirectorTenant, "tenant-secret-prod")
+			}
 			if targetHits != 0 {
 				t.Fatalf("redirect target received %d requests, want 0 (redirect must not be followed)", targetHits)
 			}
