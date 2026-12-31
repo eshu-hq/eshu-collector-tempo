@@ -125,14 +125,18 @@ func TestParseRequestLabelsMalformedJSON(t *testing.T) {
 	}
 }
 
-// TestParseRequestNamesTypeErrors proves a mistyped field names the field
-// while an unknown field reports a redacted unknown-field reason.
-func TestParseRequestNamesTypeErrors(t *testing.T) {
+// TestParseRequestRedactsTypeErrors proves a mistyped field returns a closed
+// reason without echoing field names, and an unknown field reports a redacted
+// unknown-field reason.
+func TestParseRequestRedactsTypeErrors(t *testing.T) {
 	t.Parallel()
 
 	_, err := ParseRequest(stringReader(`{"protocol_version": 42}`))
-	if err == nil || !strings.Contains(err.Error(), "has the wrong type") {
-		t.Fatalf("ParseRequest() error = %v, want a field type failure", err)
+	if err == nil || err.Error() != "decode request: field has the wrong type" {
+		t.Fatalf("ParseRequest() error = %v, want closed field type failure", err)
+	}
+	if strings.Contains(err.Error(), "protocol_version") {
+		t.Fatalf("ParseRequest() error = %q leaked field name", err.Error())
 	}
 	base, merr := marshalRequestForTest()
 	if merr != nil {
