@@ -122,21 +122,6 @@ func validateRequestClaim(claim sdk.Claim) error {
 	return nil
 }
 
-func decodeReason(err error) string {
-	var syntax *json.SyntaxError
-	if errors.As(err, &syntax) {
-		return "malformed JSON"
-	}
-	var typeErr *json.UnmarshalTypeError
-	if errors.As(err, &typeErr) {
-		return fmt.Sprintf("field %q has the wrong type", typeErr.Field)
-	}
-	if strings.HasPrefix(err.Error(), "json: unknown field ") {
-		return "unknown field"
-	}
-	return strings.TrimSpace(strings.TrimPrefix(err.Error(), "json: "))
-}
-
 // redactedError carries a message that never quotes untrusted input and keeps
 // the underlying cause for errors.Is and errors.As.
 type redactedError struct {
@@ -154,5 +139,5 @@ func (e redactedError) Unwrap() error { return e.err }
 // keeping the decoder error on the chain, so errors.As still reaches
 // *json.SyntaxError or *json.UnmarshalTypeError.
 func decodeFailure(prefix string, err error) error {
-	return redactedError{msg: prefix + ": " + decodeReason(err), err: err}
+	return redactedError{msg: prefix + ": " + stdio.DecodeReason(err), err: err}
 }
