@@ -38,7 +38,7 @@ The collector supports exactly two credentials, both optional, and both can trav
 - `token_env` names an environment variable holding a bearer token. When set, every Tempo request sends `Authorization: Bearer <token>`. Leave it empty for an unauthenticated Tempo and no `Authorization` header is sent. Naming a variable that is unset or empty fails closed as `invalid_config` before any provider contact.
 - `tenant_id` sets a tenant directly, or `tenant_id_env` names an environment variable holding it and wins when both are set. When present, every request sends `X-Scope-OrgID: <tenant>`. Leave both empty for a single-tenant Tempo.
 
-There is no basic-auth, API-key, or custom-header setting.
+There is no basic-auth, API-key, or custom-header setting. Non-loopback `base_url` targets must use `https://`; cleartext `http://` is accepted only for loopback hosts (`localhost`, `127.0.0.0/8`, `::1`).
 
 ## Required permissions and least-privilege token scopes
 
@@ -76,7 +76,13 @@ The manifest version is `0.2.0` for collector kind `tempo`; see [manifest.yaml](
 
 ## Developing
 
-Run `make ci` before you push. Details are at the end of the [operations guide](docs/guides/operations.md).
+Run `make ci` before you push. To run the offline producer-fixture conformance check directly:
+
+```bash
+go test ./... -run TestProducerFixtureConformance -count=1
+```
+
+Details on all `make` targets, image builds, and releases are at the end of the [operations guide](docs/guides/operations.md).
 
 ## Contributing, security, license
 

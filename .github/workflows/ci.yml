@@ -5,9 +5,10 @@
 # this file holds the paths-filter `changes` job, the `go-ci` call with
 # this repo's run-gate wiring, and the two caller-side jobs the reusable
 # cannot own (weekly findings issue, SARIF upload). Lane bodies
-# (lint/test/race/shell/image/boundary/govulncheck/gosec/actionlint/docs-check and
-# the ci-complete aggregator) live upstream; check runs nest as
-# `go-ci / <lane>`, so the ruleset requires `go-ci / ci-complete`.
+# (lint/test/race/shell/image/boundary/conformance/govulncheck/gosec/actionlint/
+# docs-check/public-hygiene and the ci-complete aggregator) live upstream;
+# check runs nest as `go-ci / <lane>`, so the ruleset requires
+# `go-ci / ci-complete`.
 #
 # Pinned actions (re-verify with git ls-remote when auditing; Dependabot
 # github-actions proposes bumps, weekly grouped):
@@ -15,7 +16,7 @@
 #   dorny/paths-filter v4                ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d
 #   actions/download-artifact v8.0.2     9000827ccba6bdab643e8b6fd33ac0654aef8333
 #   github/codeql-action/upload-sarif v4.39.6 819595899d1cfe1cc8699600736abce75d59edb3
-#   eshu-hq/.github v3                   84ec542767d3c917279e78f09f7a8b15092ce055
+#   eshu-hq/.github v3                   343f038577d14aee2ea588ee4b85827cc0467a9c
 # Go tools (passed as inputs; hash-verified by the toolchain on install):
 #   golangci-lint v2.13.0, govulncheck v1.9.0 (-scan package),
 #   gosec v2.30.0 (this repo's measured 1-advisory baseline),
@@ -45,7 +46,7 @@ jobs:
     # Runs on every event on purpose: on push the filter outputs are unused
     # (lane conditions short-circuit on event), but every lane `needs` this
     # job — skipping it on push drags all lanes to skipped and the push run
-    # goes vacantly green (observed on post-merge main run 40611978095).
+    # goes vacantly green.
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -76,15 +77,12 @@ jobs:
               - 'go.sum'
               - '.golangci.yml'
             fixtures:
-              # Every entry is grep-proven test- or embed-consumed:
-              # tempo/testdata/** via tempo/extraction_prep_golden_test.go:174
-              # (os.ReadFile testdata/8867-parity-tempo.json),
-              # **/*.json via the same parity fixture,
-              # config.example.yaml via config_example_test.go:21
-              # (os.ReadFile config.example.yaml),
-              # manifest.yaml via manifest_embed.go:12
-              # (go:embed manifest.yaml) plus manifest_test.go:36
-              # (os.ReadFile manifest.yaml).
+              # Every entry is test- or embed-consumed:
+              # testdata/conformance/** via producer_fixture_conformance_test.go,
+              # tempo/testdata/** via tempo/extraction_prep_golden_test.go,
+              # **/*.json via committed fixtures and examples,
+              # config.example.yaml via config_example_test.go,
+              # manifest.yaml via manifest_embed.go (go:embed) and manifest_test.go.
               - 'testdata/**'
               - '**/testdata/**'
               - '**/*.json'
@@ -105,11 +103,10 @@ jobs:
             workflows:
               - '.github/workflows/**'
             misc:
-              # Default required by the epic: anything not classified above
-              # runs the full Go lanes. Docs-only must keep skipping, so the
-              # docs skip set stays negated here; every classified pattern is
-              # negated too so narrow lanes (fixtures/shell/image) keep their
-              # shape. Proven by the docs-only / fixture-only skip proofs.
+              # Catch-all: anything not classified above runs the full Go lanes.
+              # Docs-only PRs stay skipped via the negated doc entries below;
+              # every classified pattern is negated too so narrow lanes
+              # (fixtures/shell/image) keep their shape.
               - '**'
               - '!**/*.md'
               - '!LICENSE'
@@ -135,7 +132,7 @@ jobs:
     # the file otherwise), so the run ceiling lives in the upstream
     # inner-lane timeouts (lint/race/image 15, test/boundary/govulncheck
     # 10, gosec 30).
-    uses: eshu-hq/.github/.github/workflows/go-collector-ci.yml@84ec542767d3c917279e78f09f7a8b15092ce055 # v3
+    uses: eshu-hq/.github/.github/workflows/go-collector-ci.yml@343f038577d14aee2ea588ee4b85827cc0467a9c # v3
     with:
       module: tempo
       go-version-file: go.mod
@@ -164,6 +161,8 @@ jobs:
       run-shell: ${{ github.event_name != 'pull_request' || needs.changes.outputs.shell == 'true' }}
       run-boundary: ${{ github.event_name != 'pull_request' || needs.changes.outputs.go == 'true' || needs.changes.outputs.misc == 'true' || needs.changes.outputs.workflows == 'true' }}
       boundary-command: go test -count=1 -run TestImportBoundaryRejectsCoreAndCrossCollectorImports .
+      run-conformance: ${{ github.event_name != 'pull_request' || needs.changes.outputs.go == 'true' || needs.changes.outputs.fixtures == 'true' || needs.changes.outputs.misc == 'true' || needs.changes.outputs.workflows == 'true' }}
+      conformance-command: 'go test ./... -run TestProducerFixtureConformance -count=1'
       run-govulncheck: ${{ github.event_name != 'pull_request' || needs.changes.outputs.deps == 'true' || needs.changes.outputs.workflows == 'true' }}
       run-gosec: ${{ github.event_name != 'pull_request' || needs.changes.outputs.go == 'true' || needs.changes.outputs.workflows == 'true' }}
       # Findings fail scheduled runs so the failure()-gated issue job

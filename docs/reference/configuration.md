@@ -2,7 +2,7 @@
 
 Your activation file does double duty. The `host` and `process` sections configure the host, and everything under `config` reaches this collector. [config.example.yaml](../../config.example.yaml) gives you a complete file with placeholder values and no secrets, so copy it and make it yours.
 
-One favor to ask before the tables: pick scope and instance IDs like you mean it. They're part of every stable fact key. If this activation replaces an older Tempo feed (in-tree or otherwise), copy the live values from that feed instead of inventing fresh ones, or Eshu will ingest the same feed twice under two identities. The values to keep equal: `host.scope.id` matches the old `scope_id`, `host.scope.kind` stays `trace_source`, `host.sourceSystem` stays `tempo`, and the activation instance ID matches the old collector instance ID. Run one collector per feed with a given identity, and don't ship the placeholders.
+One favor to ask before the tables: pick scope and instance IDs like you mean it. They're part of every stable fact key. If this activation replaces an older Tempo feed, copy the live values from that feed instead of inventing fresh ones, or Eshu will ingest the same feed twice under two identities. The values to keep equal: `host.scope.id` matches the old `scope_id`, `host.scope.kind` stays `trace_source`, `host.sourceSystem` stays `tempo`, and the activation instance ID matches the old collector instance ID. Run one collector per feed with a given identity, and don't ship the placeholders.
 
 ## Target settings
 

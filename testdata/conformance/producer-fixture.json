@@ -1,0 +1,633 @@
+{
+  "claim": {
+    "attempt": 1,
+    "collector_kind": "tempo",
+    "component_id": "dev.eshu.collector.tempo",
+    "config_handle": "component-config:tempo",
+    "deadline": "2026-04-15T12:05:00Z",
+    "fencing_token": "fence-1",
+    "generation_id": "canonical-generation-312095b7cc27c963",
+    "instance_id": "tempo-conformance",
+    "scope": {
+      "id": "tempo:trace:conformance-prod",
+      "kind": "trace_source"
+    },
+    "source_run_id": "run-conformance-1",
+    "source_system": "tempo",
+    "work_item_id": "work-conformance-1"
+  },
+  "facts": [
+    {
+      "kind": "observability.coverage_warning",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "collector_instance_id": "tempo-conformance",
+        "freshness_state": "unknown",
+        "generation_id": "tempo:generation-conformance-1",
+        "observed_at": "2026-04-15T12:00:00Z",
+        "outcome": "partial",
+        "provenance": {
+          "provider": "tempo",
+          "scope_id": "tempo:trace:conformance-prod",
+          "source_instance_id": "tempo-conformance-instance"
+        },
+        "provider": "tempo",
+        "provider_object_uid": "tags",
+        "redaction_applied": true,
+        "redaction_policy_version": "observability-live-tempo-v1",
+        "redaction_version": "observability-live-tempo-v1",
+        "resource_class": "trace_signal",
+        "scope_id": "tempo:trace:conformance-prod",
+        "source_class": "observed",
+        "source_instance_id": "tempo-conformance-instance",
+        "source_kind": "tempo",
+        "warning_kind": "truncated"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "observability.coverage_warning:tempo:generation-conformance-1:59e8ef0b538db3a03c88a496488b2b9e7b908c22630aac7ae3828006f1ec7e26",
+        "generation_id": "canonical-generation-312095b7cc27c963",
+        "record_id": "tags",
+        "scope_id": "tempo:trace:conformance-prod",
+        "source_system": "tempo",
+        "uri": "https://tempo.example.test"
+      },
+      "stable_key": "observability.coverage_warning:tempo:generation-conformance-1:59e8ef0b538db3a03c88a496488b2b9e7b908c22630aac7ae3828006f1ec7e26"
+    },
+    {
+      "kind": "observability.observed_trace_signal",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "collector_instance_id": "tempo-conformance",
+        "declared_match_state": "not_compared",
+        "deployment_environment": "production",
+        "discovered_tag_values": [
+          {
+            "name": "deployment.environment",
+            "values": [
+              "production"
+            ]
+          }
+        ],
+        "freshness_state": "current",
+        "generation_id": "tempo:generation-conformance-1",
+        "observed_at": "2026-04-15T12:00:00Z",
+        "outcome": "observed",
+        "provenance": {
+          "provider": "tempo",
+          "scope_id": "tempo:trace:conformance-prod",
+          "source_instance_id": "tempo-conformance-instance"
+        },
+        "provider": "tempo",
+        "provider_object_uid": "sha256:da3c6de28581ef203e2eba478a9db90422fb2b56f56c0f7e86fe791242db84e6",
+        "redaction_applied": true,
+        "redaction_policy_version": "observability-live-tempo-v1",
+        "redaction_version": "observability-live-tempo-v1",
+        "resource_class": "trace_signal",
+        "resource_tags": {
+          "deployment.environment": "production"
+        },
+        "scope_id": "tempo:trace:conformance-prod",
+        "signal_kind": "tag_values",
+        "source_class": "observed",
+        "source_instance_id": "tempo-conformance-instance",
+        "source_kind": "tempo",
+        "tag_name": "resource.deployment.environment",
+        "tag_scope": "resource",
+        "tag_value_count": 1,
+        "tag_value_hashes": [
+          "sha256:ab8e18ef4ebebeddc0b3152ce9c9006e14fc05242e3fc9ce32246ea6a9543074"
+        ]
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "observability.observed_trace_signal:tempo:generation-conformance-1:086e9f89b29d973edc04e075f34eeca383230692805f5c749bf4c3d75bcc17fd",
+        "generation_id": "canonical-generation-312095b7cc27c963",
+        "record_id": "sha256:da3c6de28581ef203e2eba478a9db90422fb2b56f56c0f7e86fe791242db84e6",
+        "scope_id": "tempo:trace:conformance-prod",
+        "source_system": "tempo",
+        "uri": "https://tempo.example.test"
+      },
+      "stable_key": "observability.observed_trace_signal:tempo:generation-conformance-1:086e9f89b29d973edc04e075f34eeca383230692805f5c749bf4c3d75bcc17fd"
+    },
+    {
+      "kind": "observability.observed_trace_signal",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "collector_instance_id": "tempo-conformance",
+        "declared_match_state": "not_compared",
+        "discovered_tag_values": [
+          {
+            "name": "k8s.cluster.name",
+            "values": [
+              "prod-us-east-1"
+            ]
+          }
+        ],
+        "freshness_state": "current",
+        "generation_id": "tempo:generation-conformance-1",
+        "k8s_cluster_name": "prod-us-east-1",
+        "observed_at": "2026-04-15T12:00:00Z",
+        "outcome": "observed",
+        "provenance": {
+          "provider": "tempo",
+          "scope_id": "tempo:trace:conformance-prod",
+          "source_instance_id": "tempo-conformance-instance"
+        },
+        "provider": "tempo",
+        "provider_object_uid": "sha256:73e06f32b0b53c351b579d8440527ede0a446589b756269b96fa69eb9bbb0226",
+        "redaction_applied": true,
+        "redaction_policy_version": "observability-live-tempo-v1",
+        "redaction_version": "observability-live-tempo-v1",
+        "resource_class": "trace_signal",
+        "resource_tags": {
+          "k8s.cluster.name": "prod-us-east-1"
+        },
+        "scope_id": "tempo:trace:conformance-prod",
+        "signal_kind": "tag_values",
+        "source_class": "observed",
+        "source_instance_id": "tempo-conformance-instance",
+        "source_kind": "tempo",
+        "tag_name": "resource.k8s.cluster.name",
+        "tag_scope": "resource",
+        "tag_value_count": 1,
+        "tag_value_hashes": [
+          "sha256:8b0c1731b9b0ae4882c75e5aa40d35c9a79bc27bf015025c46caaf2e24f47178"
+        ]
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "observability.observed_trace_signal:tempo:generation-conformance-1:1a6563c84f7901919256aa27f8bce421a1ce7d1711df621002b20b83f495f08d",
+        "generation_id": "canonical-generation-312095b7cc27c963",
+        "record_id": "sha256:73e06f32b0b53c351b579d8440527ede0a446589b756269b96fa69eb9bbb0226",
+        "scope_id": "tempo:trace:conformance-prod",
+        "source_system": "tempo",
+        "uri": "https://tempo.example.test"
+      },
+      "stable_key": "observability.observed_trace_signal:tempo:generation-conformance-1:1a6563c84f7901919256aa27f8bce421a1ce7d1711df621002b20b83f495f08d"
+    },
+    {
+      "kind": "observability.observed_trace_signal",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "collector_instance_id": "tempo-conformance",
+        "declared_match_state": "not_compared",
+        "discovered_tag_values": [
+          {
+            "name": "service.name",
+            "values": [
+              "checkout-api",
+              "payments-worker"
+            ]
+          }
+        ],
+        "freshness_state": "current",
+        "generation_id": "tempo:generation-conformance-1",
+        "observed_at": "2026-04-15T12:00:00Z",
+        "outcome": "observed",
+        "provenance": {
+          "provider": "tempo",
+          "scope_id": "tempo:trace:conformance-prod",
+          "source_instance_id": "tempo-conformance-instance"
+        },
+        "provider": "tempo",
+        "provider_object_uid": "sha256:130b0a3e9ff39af9a9581bfb6d0a9bb7f61ab6b4584d090ca706202fb7c2f343",
+        "redaction_applied": true,
+        "redaction_policy_version": "observability-live-tempo-v1",
+        "redaction_version": "observability-live-tempo-v1",
+        "resource_class": "trace_signal",
+        "scope_id": "tempo:trace:conformance-prod",
+        "signal_kind": "tag_values",
+        "source_class": "observed",
+        "source_instance_id": "tempo-conformance-instance",
+        "source_kind": "tempo",
+        "tag_name": "resource.service.name",
+        "tag_scope": "resource",
+        "tag_value_count": 2,
+        "tag_value_hashes": [
+          "sha256:d737056eff789f916ba6eed388879a67ea8ae501eb9ccdd185ddcc9cd7daafb3",
+          "sha256:fb86b4f61231c08de5fdd1c6125eb53d716ed1646349ba488e14099f5a6fe150"
+        ]
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "observability.observed_trace_signal:tempo:generation-conformance-1:4a42b0161ed769ddf45535b75f1e940fa4b0d3151c4a57e9d82cc3481ae4c9b4",
+        "generation_id": "canonical-generation-312095b7cc27c963",
+        "record_id": "sha256:130b0a3e9ff39af9a9581bfb6d0a9bb7f61ab6b4584d090ca706202fb7c2f343",
+        "scope_id": "tempo:trace:conformance-prod",
+        "source_system": "tempo",
+        "uri": "https://tempo.example.test"
+      },
+      "stable_key": "observability.observed_trace_signal:tempo:generation-conformance-1:4a42b0161ed769ddf45535b75f1e940fa4b0d3151c4a57e9d82cc3481ae4c9b4"
+    },
+    {
+      "kind": "observability.observed_trace_signal",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "collector_instance_id": "tempo-conformance",
+        "declared_match_state": "not_compared",
+        "discovered_tag_values": [
+          {
+            "name": "k8s.deployment.name",
+            "values": [
+              "checkout-api",
+              "payments-worker"
+            ]
+          }
+        ],
+        "freshness_state": "current",
+        "generation_id": "tempo:generation-conformance-1",
+        "observed_at": "2026-04-15T12:00:00Z",
+        "outcome": "observed",
+        "provenance": {
+          "provider": "tempo",
+          "scope_id": "tempo:trace:conformance-prod",
+          "source_instance_id": "tempo-conformance-instance"
+        },
+        "provider": "tempo",
+        "provider_object_uid": "sha256:1b494d321f14af29a3b91aaa916a86f80bde312b05149d9b259f4adfdf89f9f4",
+        "redaction_applied": true,
+        "redaction_policy_version": "observability-live-tempo-v1",
+        "redaction_version": "observability-live-tempo-v1",
+        "resource_class": "trace_signal",
+        "scope_id": "tempo:trace:conformance-prod",
+        "signal_kind": "tag_values",
+        "source_class": "observed",
+        "source_instance_id": "tempo-conformance-instance",
+        "source_kind": "tempo",
+        "tag_name": "resource.k8s.deployment.name",
+        "tag_scope": "resource",
+        "tag_value_count": 2,
+        "tag_value_hashes": [
+          "sha256:d737056eff789f916ba6eed388879a67ea8ae501eb9ccdd185ddcc9cd7daafb3",
+          "sha256:fb86b4f61231c08de5fdd1c6125eb53d716ed1646349ba488e14099f5a6fe150"
+        ]
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "observability.observed_trace_signal:tempo:generation-conformance-1:874b63173e3eb6533a94d263c19989b88c9a851d76c0ce379768cd975aca2bef",
+        "generation_id": "canonical-generation-312095b7cc27c963",
+        "record_id": "sha256:1b494d321f14af29a3b91aaa916a86f80bde312b05149d9b259f4adfdf89f9f4",
+        "scope_id": "tempo:trace:conformance-prod",
+        "source_system": "tempo",
+        "uri": "https://tempo.example.test"
+      },
+      "stable_key": "observability.observed_trace_signal:tempo:generation-conformance-1:874b63173e3eb6533a94d263c19989b88c9a851d76c0ce379768cd975aca2bef"
+    },
+    {
+      "kind": "observability.observed_trace_signal",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "collector_instance_id": "tempo-conformance",
+        "declared_match_state": "not_compared",
+        "discovered_tag_values": [
+          {
+            "name": "service.namespace",
+            "values": [
+              "commerce"
+            ]
+          }
+        ],
+        "freshness_state": "current",
+        "generation_id": "tempo:generation-conformance-1",
+        "observed_at": "2026-04-15T12:00:00Z",
+        "outcome": "observed",
+        "provenance": {
+          "provider": "tempo",
+          "scope_id": "tempo:trace:conformance-prod",
+          "source_instance_id": "tempo-conformance-instance"
+        },
+        "provider": "tempo",
+        "provider_object_uid": "sha256:ca265c5c604946f6404c04b027123056cc46e85bed312d08227b923b629c4e81",
+        "redaction_applied": true,
+        "redaction_policy_version": "observability-live-tempo-v1",
+        "redaction_version": "observability-live-tempo-v1",
+        "resource_class": "trace_signal",
+        "resource_tags": {
+          "service.namespace": "commerce"
+        },
+        "scope_id": "tempo:trace:conformance-prod",
+        "service_namespace": "commerce",
+        "signal_kind": "tag_values",
+        "source_class": "observed",
+        "source_instance_id": "tempo-conformance-instance",
+        "source_kind": "tempo",
+        "tag_name": "resource.service.namespace",
+        "tag_scope": "resource",
+        "tag_value_count": 1,
+        "tag_value_hashes": [
+          "sha256:cfb240efa8670bfe5c76d860adc3e87d3555dff0b987cef02bbcc44a9f80e62f"
+        ]
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "observability.observed_trace_signal:tempo:generation-conformance-1:c5c086e32a78ae8b078787d6f1593b227b8bd02ee24166189b06fffecbea9df2",
+        "generation_id": "canonical-generation-312095b7cc27c963",
+        "record_id": "sha256:ca265c5c604946f6404c04b027123056cc46e85bed312d08227b923b629c4e81",
+        "scope_id": "tempo:trace:conformance-prod",
+        "source_system": "tempo",
+        "uri": "https://tempo.example.test"
+      },
+      "stable_key": "observability.observed_trace_signal:tempo:generation-conformance-1:c5c086e32a78ae8b078787d6f1593b227b8bd02ee24166189b06fffecbea9df2"
+    },
+    {
+      "kind": "observability.observed_trace_signal",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "collector_instance_id": "tempo-conformance",
+        "declared_match_state": "not_compared",
+        "freshness_state": "current",
+        "generation_id": "tempo:generation-conformance-1",
+        "observed_at": "2026-04-15T12:00:00Z",
+        "outcome": "observed",
+        "provenance": {
+          "provider": "tempo",
+          "scope_id": "tempo:trace:conformance-prod",
+          "source_instance_id": "tempo-conformance-instance"
+        },
+        "provider": "tempo",
+        "provider_object_uid": "sha256:1004604c5fdc88f13a4e32ec04bde3443c4b06c97e3ef8f8d9413799cda81401",
+        "redaction_applied": true,
+        "redaction_policy_version": "observability-live-tempo-v1",
+        "redaction_version": "observability-live-tempo-v1",
+        "resource_class": "trace_signal",
+        "scope_id": "tempo:trace:conformance-prod",
+        "signal_kind": "tag_set",
+        "source_class": "observed",
+        "source_instance_id": "tempo-conformance-instance",
+        "source_kind": "tempo",
+        "tag_keys": [
+          "http.route"
+        ],
+        "tag_scope": "span"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "observability.observed_trace_signal:tempo:generation-conformance-1:d66a20ba7ad5c464b8d365c22433bf6a7b09860bfdb39b72928c1664d3229b3c",
+        "generation_id": "canonical-generation-312095b7cc27c963",
+        "record_id": "sha256:1004604c5fdc88f13a4e32ec04bde3443c4b06c97e3ef8f8d9413799cda81401",
+        "scope_id": "tempo:trace:conformance-prod",
+        "source_system": "tempo",
+        "uri": "https://tempo.example.test"
+      },
+      "stable_key": "observability.observed_trace_signal:tempo:generation-conformance-1:d66a20ba7ad5c464b8d365c22433bf6a7b09860bfdb39b72928c1664d3229b3c"
+    },
+    {
+      "kind": "observability.observed_trace_signal",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "collector_instance_id": "tempo-conformance",
+        "declared_match_state": "not_compared",
+        "freshness_state": "current",
+        "generation_id": "tempo:generation-conformance-1",
+        "observed_at": "2026-04-15T12:00:00Z",
+        "outcome": "observed",
+        "provenance": {
+          "provider": "tempo",
+          "scope_id": "tempo:trace:conformance-prod",
+          "source_instance_id": "tempo-conformance-instance"
+        },
+        "provider": "tempo",
+        "provider_object_uid": "sha256:4c88525d67911fc74ad103c659b12c709879e8e1d32affb69429de2130cb2c9e",
+        "redaction_applied": true,
+        "redaction_policy_version": "observability-live-tempo-v1",
+        "redaction_version": "observability-live-tempo-v1",
+        "resource_class": "trace_signal",
+        "scope_id": "tempo:trace:conformance-prod",
+        "signal_kind": "freshness_probe",
+        "source_class": "observed",
+        "source_instance_id": "tempo-conformance-instance",
+        "source_kind": "tempo"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "observability.observed_trace_signal:tempo:generation-conformance-1:d698495cfe516a2af9707684323a6e7d0845a975d0ce873aedc9e8acee841164",
+        "generation_id": "canonical-generation-312095b7cc27c963",
+        "record_id": "sha256:4c88525d67911fc74ad103c659b12c709879e8e1d32affb69429de2130cb2c9e",
+        "scope_id": "tempo:trace:conformance-prod",
+        "source_system": "tempo",
+        "uri": "https://tempo.example.test"
+      },
+      "stable_key": "observability.observed_trace_signal:tempo:generation-conformance-1:d698495cfe516a2af9707684323a6e7d0845a975d0ce873aedc9e8acee841164"
+    },
+    {
+      "kind": "observability.observed_trace_signal",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "collector_instance_id": "tempo-conformance",
+        "declared_match_state": "not_compared",
+        "freshness_state": "current",
+        "generation_id": "tempo:generation-conformance-1",
+        "observed_at": "2026-04-15T12:00:00Z",
+        "outcome": "observed",
+        "provenance": {
+          "provider": "tempo",
+          "scope_id": "tempo:trace:conformance-prod",
+          "source_instance_id": "tempo-conformance-instance"
+        },
+        "provider": "tempo",
+        "provider_object_uid": "sha256:1b0c6b5202675bfe3a630601efc4b30f6aecfcf6c00ca4bb11fbd2190a4f4bca",
+        "redaction_applied": true,
+        "redaction_policy_version": "observability-live-tempo-v1",
+        "redaction_version": "observability-live-tempo-v1",
+        "resource_class": "trace_signal",
+        "scope_id": "tempo:trace:conformance-prod",
+        "signal_kind": "tag_set",
+        "source_class": "observed",
+        "source_instance_id": "tempo-conformance-instance",
+        "source_kind": "tempo",
+        "tag_keys": [
+          "deployment.environment",
+          "k8s.cluster.name",
+          "k8s.deployment.name",
+          "k8s.namespace.name",
+          "service.name",
+          "service.namespace"
+        ],
+        "tag_scope": "resource"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "observability.observed_trace_signal:tempo:generation-conformance-1:e725911835368c2bf7a52c3bda6b6d0920e5cdadbd53b883703dfa319be786f1",
+        "generation_id": "canonical-generation-312095b7cc27c963",
+        "record_id": "sha256:1b0c6b5202675bfe3a630601efc4b30f6aecfcf6c00ca4bb11fbd2190a4f4bca",
+        "scope_id": "tempo:trace:conformance-prod",
+        "source_system": "tempo",
+        "uri": "https://tempo.example.test"
+      },
+      "stable_key": "observability.observed_trace_signal:tempo:generation-conformance-1:e725911835368c2bf7a52c3bda6b6d0920e5cdadbd53b883703dfa319be786f1"
+    },
+    {
+      "kind": "observability.observed_trace_signal",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "collector_instance_id": "tempo-conformance",
+        "declared_match_state": "not_compared",
+        "discovered_tag_values": [
+          {
+            "name": "k8s.namespace.name",
+            "values": [
+              "commerce-prod"
+            ]
+          }
+        ],
+        "freshness_state": "current",
+        "generation_id": "tempo:generation-conformance-1",
+        "k8s_namespace_name": "commerce-prod",
+        "observed_at": "2026-04-15T12:00:00Z",
+        "outcome": "observed",
+        "provenance": {
+          "provider": "tempo",
+          "scope_id": "tempo:trace:conformance-prod",
+          "source_instance_id": "tempo-conformance-instance"
+        },
+        "provider": "tempo",
+        "provider_object_uid": "sha256:889c92d5612b26bed904ffab0730bb7ddfcefdf8541661786df8392e7ffd581d",
+        "redaction_applied": true,
+        "redaction_policy_version": "observability-live-tempo-v1",
+        "redaction_version": "observability-live-tempo-v1",
+        "resource_class": "trace_signal",
+        "resource_tags": {
+          "k8s.namespace.name": "commerce-prod"
+        },
+        "scope_id": "tempo:trace:conformance-prod",
+        "signal_kind": "tag_values",
+        "source_class": "observed",
+        "source_instance_id": "tempo-conformance-instance",
+        "source_kind": "tempo",
+        "tag_name": "resource.k8s.namespace.name",
+        "tag_scope": "resource",
+        "tag_value_count": 1,
+        "tag_value_hashes": [
+          "sha256:5d7622dadf96d7282022008a55c1074742dafb8283885269929084071f9b108c"
+        ]
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "observability.observed_trace_signal:tempo:generation-conformance-1:e76fe3c15a08926dfaa1fec4a8cff33497289236d55abac7d97f84ae25f0370e",
+        "generation_id": "canonical-generation-312095b7cc27c963",
+        "record_id": "sha256:889c92d5612b26bed904ffab0730bb7ddfcefdf8541661786df8392e7ffd581d",
+        "scope_id": "tempo:trace:conformance-prod",
+        "source_system": "tempo",
+        "uri": "https://tempo.example.test"
+      },
+      "stable_key": "observability.observed_trace_signal:tempo:generation-conformance-1:e76fe3c15a08926dfaa1fec4a8cff33497289236d55abac7d97f84ae25f0370e"
+    },
+    {
+      "kind": "observability.service_graph_edge",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "client_namespace": "commerce",
+        "client_service": "checkout-api",
+        "collector_instance_id": "tempo-conformance",
+        "connection_type": "http",
+        "error_count": 900,
+        "error_rate": 0.25,
+        "freshness_state": "current",
+        "generation_id": "tempo:generation-conformance-1",
+        "observed_at": "2026-04-15T12:00:00Z",
+        "outcome": "observed",
+        "p95_latency_ms": 42.5,
+        "provenance": {
+          "provider": "tempo",
+          "scope_id": "tempo:trace:conformance-prod",
+          "source_instance_id": "tempo-conformance-instance"
+        },
+        "provider": "tempo",
+        "redaction_applied": true,
+        "redaction_policy_version": "observability-live-tempo-v1",
+        "redaction_version": "observability-live-tempo-v1",
+        "request_count": 45000,
+        "request_rate": 12.5,
+        "scope_id": "tempo:trace:conformance-prod",
+        "server_namespace": "commerce",
+        "server_service": "payments-worker",
+        "source_class": "observed",
+        "source_instance_id": "tempo-conformance-instance",
+        "source_kind": "tempo",
+        "window_seconds": 3600
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "observability.service_graph_edge:tempo:generation-conformance-1:536cc980b8810210af9c8035dd594ad26936843c7c9b1ea54045c95b9a8eee1b",
+        "generation_id": "canonical-generation-312095b7cc27c963",
+        "record_id": "checkout-api->payments-worker",
+        "scope_id": "tempo:trace:conformance-prod",
+        "source_system": "tempo",
+        "uri": "https://tempo.example.test"
+      },
+      "stable_key": "observability.service_graph_edge:tempo:generation-conformance-1:536cc980b8810210af9c8035dd594ad26936843c7c9b1ea54045c95b9a8eee1b"
+    },
+    {
+      "kind": "observability.source_instance",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "collector_instance_id": "tempo-conformance",
+        "freshness_state": "current",
+        "generation_id": "tempo:generation-conformance-1",
+        "high_cardinality_rejected": 0,
+        "observed_at": "2026-04-15T12:00:00Z",
+        "outcome": "observed",
+        "pages_fetched": 11,
+        "partial": true,
+        "provenance": {
+          "provider": "tempo",
+          "scope_id": "tempo:trace:conformance-prod",
+          "source_instance_id": "tempo-conformance-instance"
+        },
+        "provider": "tempo",
+        "redaction_applied": true,
+        "redaction_policy_version": "observability-live-tempo-v1",
+        "redaction_version": "observability-live-tempo-v1",
+        "resource_count": 9,
+        "sanitized_url": "https://tempo.example.test",
+        "scope_id": "tempo:trace:conformance-prod",
+        "source_class": "observed",
+        "source_instance_id": "tempo-conformance-instance",
+        "source_kind": "tempo",
+        "tenant_fingerprint": "sha256:4711109c96ccd54950c1f5697c3677258ef6f82fef4f501127d660cb56cff78c",
+        "tenant_redacted": true,
+        "tenant_scope_state": "configured",
+        "truncated": true,
+        "warning_count": 1
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "observability.source_instance:tempo:generation-conformance-1:28c1089f4d26e270573c454791ae794a1900bdf38bae50c7478eab89223a6631",
+        "generation_id": "canonical-generation-312095b7cc27c963",
+        "record_id": "tempo-conformance-instance",
+        "scope_id": "tempo:trace:conformance-prod",
+        "source_system": "tempo",
+        "uri": "https://tempo.example.test"
+      },
+      "stable_key": "observability.source_instance:tempo:generation-conformance-1:28c1089f4d26e270573c454791ae794a1900bdf38bae50c7478eab89223a6631"
+    }
+  ],
+  "generation": {
+    "freshness_hint": "sha256:f220e9f18d8f192802554932a947bd52315241732d17f5c8af310c3258f51b3e",
+    "id": "canonical-generation-312095b7cc27c963",
+    "observed_at": "2000-01-01T00:00:00Z"
+  },
+  "protocol_version": "collector-sdk/v1alpha1",
+  "state": "partial",
+  "statuses": [
+    {
+      "class": "warning",
+      "fact_count": 12,
+      "partial": true,
+      "warning_count": 1
+    }
+  ]
+}
