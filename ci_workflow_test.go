@@ -12,10 +12,8 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// reusableSHA pins the shared lane bodies: eshu-hq/.github
-// go-collector-ci v3. Re-verify with git ls-remote when auditing;
-// Dependabot github-actions proposes bumps, weekly grouped.
-const reusableSHA = "84ec542767d3c917279e78f09f7a8b15092ce055"
+// reusableSHA pins eshu-hq/.github go-collector-ci v3.
+const reusableSHA = "343f038577d14aee2ea588ee4b85827cc0467a9c"
 
 // callerPins are the only `uses:` references the thin caller may execute.
 // Each entry pairs the reference stem with its SHA and version comment, so
@@ -350,7 +348,7 @@ func TestChangesDefinesFixtureAndMiscClasses(t *testing.T) {
 		t.Fatal("ci.yml has no misc class")
 	}
 	misc := text[miscIdx:]
-	for _, entry := range []string{"manifest.yaml", "config.example.yaml", "**/*.json", "**/*.sh", "Dockerfile"} {
+	for _, entry := range []string{"testdata/**", "manifest.yaml", "config.example.yaml", "**/*.json", "**/*.sh", "Dockerfile"} {
 		if !strings.Contains(misc, "'!"+entry+"'") {
 			t.Errorf("misc class does not negate %q: a narrow-lane PR would also run the full lanes", entry)
 		}
@@ -389,19 +387,14 @@ func readGoCICall(t *testing.T) (string, map[string]any) {
 	return call.Uses, call.With
 }
 
-// requiredGoCIRunInputs are the lane selectors the caller must wire:
-// dropping one silently un-runs its lane (reusable defaults decide then,
-// not this repo's changes job).
+// requiredGoCIRunInputs are the lane selectors the caller must wire.
 var requiredGoCIRunInputs = []string{
 	"run-image", "run-lint", "run-test", "run-race", "run-shell",
-	"run-boundary", "run-govulncheck", "run-gosec", "run-actionlint",
+	"run-boundary", "run-conformance", "run-govulncheck", "run-gosec", "run-actionlint",
 }
 
-// goCICallProblems returns every way a go-ci call breaks its contract: the
-// reference must end at the pinned reusable SHA, every run-* selector input
-// must be present, the coverage floor and gosec version must match this
-// repo's measured baselines, and the image and boundary commands must carry
-// their proof markers (digest pinning, the import-boundary test name).
+// goCICallProblems validates the go-ci reusable pin, lane selectors,
+// measured baselines, and image/boundary/conformance command markers.
 func goCICallProblems(uses string, with map[string]any) []string {
 	var problems []string
 	if !strings.HasSuffix(uses, "@"+reusableSHA) {
@@ -427,14 +420,14 @@ func goCICallProblems(uses string, with map[string]any) []string {
 	if boundaryCmd := fmt.Sprint(with["boundary-command"]); !strings.Contains(boundaryCmd, "TestImportBoundaryRejectsCoreAndCrossCollectorImports") {
 		problems = append(problems, "go-ci boundary-command never runs TestImportBoundaryRejectsCoreAndCrossCollectorImports")
 	}
+	if confCmd := fmt.Sprint(with["conformance-command"]); !strings.Contains(confCmd, "TestProducerFixtureConformance") {
+		problems = append(problems, "go-ci conformance-command never runs TestProducerFixtureConformance")
+	}
 	return problems
 }
 
 // TestGoCICallWiresThisReposGates pins the thin-caller half of the reusable
-// contract: the call stays on the pinned SHA, wires every lane selector,
-// and keeps this repo's measured gates (floor 90, gosec v2.30.0, digest
-// proof, import-boundary test). The live ci.yml text must pass; each
-// mutant must fail.
+// contract and verifies each mutant fails.
 func TestGoCICallWiresThisReposGates(t *testing.T) {
 	t.Parallel()
 
@@ -454,7 +447,6 @@ func TestGoCICallWiresThisReposGates(t *testing.T) {
 		uses string
 		with map[string]any
 	}{
-		// Floating reusable: PRs run whatever v3 moved to.
 		"reusable floats on v3 tag": {uses: "eshu-hq/.github/.github/workflows/go-collector-ci.yml@v3", with: clone()},
 		"reusable wrong SHA":        {uses: "eshu-hq/.github/.github/workflows/go-collector-ci.yml@0000000000000000000000000000000000000000", with: clone()},
 	} {
@@ -463,14 +455,12 @@ func TestGoCICallWiresThisReposGates(t *testing.T) {
 		}
 	}
 	withMutants := map[string]func(map[string]any){
-		// Dropped selector: the shell lane silently un-runs on PRs.
-		"dropped run-shell input": func(w map[string]any) { delete(w, "run-shell") },
-		// Zeroed floor: coverage can collapse without failing CI.
-		"coverage floor 0": func(w map[string]any) { w["coverage-floor"] = 0 },
-		// Marker-less image command: digest pinning unproven, still green.
-		"image command without markers": func(w map[string]any) { w["image-command"] = "docker build ." },
-		// Generic boundary command: the import-boundary gate never runs.
+		"dropped run-shell input":                func(w map[string]any) { delete(w, "run-shell") },
+		"dropped run-conformance input":          func(w map[string]any) { delete(w, "run-conformance") },
+		"coverage floor 0":                       func(w map[string]any) { w["coverage-floor"] = 0 },
+		"image command without markers":          func(w map[string]any) { w["image-command"] = "docker build ." },
 		"boundary command without the test name": func(w map[string]any) { w["boundary-command"] = "go test ./..." },
+		"conformance command without the test":   func(w map[string]any) { w["conformance-command"] = "go test ./..." },
 	}
 	for name, mutate := range withMutants {
 		w := clone()
