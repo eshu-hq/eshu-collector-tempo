@@ -407,7 +407,7 @@ type latencyRecordingMetrics struct {
 	onFetch func(time.Duration)
 }
 
-func (m *latencyRecordingMetrics) RecordFetch(_ string, status string, d time.Duration) {
+func (m *latencyRecordingMetrics) RecordFetch(_ context.Context, _ string, status string, d time.Duration) {
 	m.fetchStatus = status
 	if m.onFetch != nil {
 		m.onFetch(d)

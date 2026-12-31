@@ -30,13 +30,14 @@ func TestNewOTelMetricsNilMeterReturnsDiscard(t *testing.T) {
 	if rec == nil {
 		t.Fatal("NewOTelMetrics(nil) returned nil recorder")
 	}
-	rec.RecordFetch(ProviderTempo, "success", time.Millisecond)
-	rec.RecordRateLimited(ProviderTempo, 1)
-	rec.RecordFactsEmitted(ProviderTempo, map[string]int64{KindSourceInstance: 1})
-	rec.RecordRedactions(ProviderTempo, 1)
-	rec.RecordRetries(ProviderTempo, 1)
-	rec.RecordStale(ProviderTempo, 1)
-	rec.RecordHighCardinalityRejected(ProviderTempo, 1)
+	ctx := context.Background()
+	rec.RecordFetch(ctx, ProviderTempo, "success", time.Millisecond)
+	rec.RecordRateLimited(ctx, ProviderTempo, 1)
+	rec.RecordFactsEmitted(ctx, ProviderTempo, map[string]int64{KindSourceInstance: 1})
+	rec.RecordRedactions(ctx, ProviderTempo, 1)
+	rec.RecordRetries(ctx, ProviderTempo, 1)
+	rec.RecordStale(ctx, ProviderTempo, 1)
+	rec.RecordHighCardinalityRejected(ctx, ProviderTempo, 1)
 }
 
 func TestNewOTelMetricsRecordsAllTempoSeriesAndValidates(t *testing.T) {
@@ -51,26 +52,27 @@ func TestNewOTelMetricsRecordsAllTempoSeriesAndValidates(t *testing.T) {
 		t.Fatalf("NewOTelMetrics() error = %v", err)
 	}
 
-	rec.RecordFetch("", "", -5*time.Millisecond)
-	rec.RecordFetch(ProviderTempo, "success", 250*time.Millisecond)
-	rec.RecordRateLimited(ProviderTempo, 0)
-	rec.RecordRateLimited(ProviderTempo, 2)
-	rec.RecordFactsEmitted(ProviderTempo, nil)
-	rec.RecordFactsEmitted(ProviderTempo, map[string]int64{
+	ctx := context.Background()
+	rec.RecordFetch(ctx, "", "", -5*time.Millisecond)
+	rec.RecordFetch(ctx, ProviderTempo, "success", 250*time.Millisecond)
+	rec.RecordRateLimited(ctx, ProviderTempo, 0)
+	rec.RecordRateLimited(ctx, ProviderTempo, 2)
+	rec.RecordFactsEmitted(ctx, ProviderTempo, nil)
+	rec.RecordFactsEmitted(ctx, ProviderTempo, map[string]int64{
 		"":                      5,
 		KindSourceInstance:      0,
 		KindObservedTraceSignal: 3,
 		KindServiceGraphEdge:    2,
 		KindCoverageWarning:     1,
 	})
-	rec.RecordRedactions(ProviderTempo, -1)
-	rec.RecordRedactions(ProviderTempo, 4)
-	rec.RecordRetries(ProviderTempo, 0)
-	rec.RecordRetries(ProviderTempo, 3)
-	rec.RecordStale(ProviderTempo, 0)
-	rec.RecordStale(ProviderTempo, 1)
-	rec.RecordHighCardinalityRejected(ProviderTempo, 0)
-	rec.RecordHighCardinalityRejected(ProviderTempo, 5)
+	rec.RecordRedactions(ctx, ProviderTempo, -1)
+	rec.RecordRedactions(ctx, ProviderTempo, 4)
+	rec.RecordRetries(ctx, ProviderTempo, 0)
+	rec.RecordRetries(ctx, ProviderTempo, 3)
+	rec.RecordStale(ctx, ProviderTempo, 0)
+	rec.RecordStale(ctx, ProviderTempo, 1)
+	rec.RecordHighCardinalityRejected(ctx, ProviderTempo, 0)
+	rec.RecordHighCardinalityRejected(ctx, ProviderTempo, 5)
 
 	var rm metricdata.ResourceMetrics
 	if err := reader.Collect(context.Background(), &rm); err != nil {
@@ -302,10 +304,11 @@ func TestOTelMetricsEnforcesClosedSetLabelAllowlists(t *testing.T) {
 		"secret_fact_kind",
 	}
 
+	ctx := context.Background()
 	// Hostile providers and status classes must collapse to "unknown".
-	rec.RecordFetch("https://tempo.internal/secret", "arbitrary_status_class", 10*time.Millisecond)
-	rec.RecordFetch("Bearer CANARY-METRIC-TOKEN", "http 500 body=secret", 20*time.Millisecond)
-	rec.RecordFetch("", "", 5*time.Millisecond)
+	rec.RecordFetch(ctx, "https://tempo.internal/secret", "arbitrary_status_class", 10*time.Millisecond)
+	rec.RecordFetch(ctx, "Bearer CANARY-METRIC-TOKEN", "http 500 body=secret", 20*time.Millisecond)
+	rec.RecordFetch(ctx, "", "", 5*time.Millisecond)
 
 	// Every valid closed-set status class must pass through unchanged.
 	for _, sc := range []string{
@@ -315,17 +318,17 @@ func TestOTelMetricsEnforcesClosedSetLabelAllowlists(t *testing.T) {
 		FailureAuthDenied,
 		FailureTerminal,
 	} {
-		rec.RecordFetch(ProviderTempo, sc, 15*time.Millisecond)
+		rec.RecordFetch(ctx, ProviderTempo, sc, 15*time.Millisecond)
 	}
 
-	rec.RecordRateLimited("tenant-canary-99", 2)
-	rec.RecordRedactions("https://tempo.internal/secret", 3)
-	rec.RecordRetries("Bearer CANARY-METRIC-TOKEN", 1)
-	rec.RecordStale("tenant-canary-99", 1)
-	rec.RecordHighCardinalityRejected("https://tempo.internal/secret", 4)
+	rec.RecordRateLimited(ctx, "tenant-canary-99", 2)
+	rec.RecordRedactions(ctx, "https://tempo.internal/secret", 3)
+	rec.RecordRetries(ctx, "Bearer CANARY-METRIC-TOKEN", 1)
+	rec.RecordStale(ctx, "tenant-canary-99", 1)
+	rec.RecordHighCardinalityRejected(ctx, "https://tempo.internal/secret", 4)
 
 	// Unknown fact kinds must be skipped completely; all 4 manifest kinds pass.
-	rec.RecordFactsEmitted("tenant-canary-99", map[string]int64{
+	rec.RecordFactsEmitted(ctx, "tenant-canary-99", map[string]int64{
 		KindSourceInstance:                1,
 		KindObservedTraceSignal:           2,
 		KindCoverageWarning:               3,

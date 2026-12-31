@@ -19,27 +19,27 @@ type recordingMetrics struct {
 	facts       map[string]int64
 }
 
-func (m *recordingMetrics) RecordFetch(_ string, status string, _ time.Duration) {
+func (m *recordingMetrics) RecordFetch(_ context.Context, _ string, status string, _ time.Duration) {
 	m.fetchStatus = status
 }
 
-func (m *recordingMetrics) RecordRateLimited(_ string, _ int) {}
+func (m *recordingMetrics) RecordRateLimited(_ context.Context, _ string, _ int) {}
 
-func (m *recordingMetrics) RecordFactsEmitted(_ string, counts map[string]int64) {
+func (m *recordingMetrics) RecordFactsEmitted(_ context.Context, _ string, counts map[string]int64) {
 	m.facts = counts
 }
 
-func (m *recordingMetrics) RecordRedactions(_ string, _ int) {}
+func (m *recordingMetrics) RecordRedactions(_ context.Context, _ string, _ int) {}
 
-func (m *recordingMetrics) RecordRetries(_ string, count int) {
+func (m *recordingMetrics) RecordRetries(_ context.Context, _ string, count int) {
 	m.retries = count
 }
 
-func (m *recordingMetrics) RecordStale(_ string, count int) {
+func (m *recordingMetrics) RecordStale(_ context.Context, _ string, count int) {
 	m.stale = count
 }
 
-func (m *recordingMetrics) RecordHighCardinalityRejected(_ string, count int) {
+func (m *recordingMetrics) RecordHighCardinalityRejected(_ context.Context, _ string, count int) {
 	m.rejected = count
 }
 
@@ -126,14 +126,15 @@ func TestCollectReportsBoundedCounters(t *testing.T) {
 func TestMetricsFallBackToDiscard(t *testing.T) {
 	t.Parallel()
 
+	ctx := context.Background()
 	var source *ClaimedSource
-	source.recordFacts(TargetConfig{}, nil)
-	(&ClaimedSource{}).recordFacts(TargetConfig{}, nil)
+	source.recordFacts(ctx, TargetConfig{}, nil)
+	(&ClaimedSource{}).recordFacts(ctx, TargetConfig{}, nil)
 	if got := source.metrics(); got == nil {
 		t.Fatal("metrics() = nil, want the discard recorder")
 	}
 	stub := &recordingMetrics{}
-	(&ClaimedSource{recorder: stub}).recordFacts(TargetConfig{}, nil)
+	(&ClaimedSource{recorder: stub}).recordFacts(ctx, TargetConfig{}, nil)
 	if stub.facts != nil {
 		t.Fatalf("recordFacts(empty batch) recorded %v, want nothing recorded", stub.facts)
 	}
