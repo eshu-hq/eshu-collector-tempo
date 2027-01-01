@@ -275,7 +275,7 @@ func TestSeedWritesBinaryAndManifest(t *testing.T) {
 }
 
 // TestSeedStampsImageRef proves --image-ref (and the COLLECTOR_IMAGE_REF
-// fallback) replaces the placeholder digest, and that a malformed reference
+// fallback) replaces the embedded digest, and that a malformed reference
 // fails before any file is written.
 func TestSeedStampsImageRef(t *testing.T) {
 	t.Parallel()
@@ -295,7 +295,7 @@ func TestSeedStampsImageRef(t *testing.T) {
 		t.Fatal("seeded manifest does not carry the stamped image reference")
 	}
 	if strings.Contains(string(manifest), strings.Repeat("0", 64)) {
-		t.Fatal("seeded manifest still carries the placeholder digest")
+		t.Fatal("seeded manifest still carries an all-zero placeholder digest")
 	}
 
 	envDest := t.TempDir()
