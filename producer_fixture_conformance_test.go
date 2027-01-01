@@ -225,6 +225,29 @@ func loadConformanceManifest(t *testing.T) conformance.Manifest {
 	return manifest
 }
 
+// trustedCoreFacts builds the authorization snapshot core derives for this
+// component: every emitted kind is core-owned, granted to this collector kind
+// at schema 1.0.0, and consumed by the observability reducer domain. Phases
+// come from the test constant, never from the manifest under test.
+func trustedCoreFacts(manifest conformance.Manifest) *conformance.CoreFactContext {
+	trusted := &conformance.CoreFactContext{
+		ComponentID:      ComponentID,
+		ComponentVersion: manifest.Metadata.Version,
+	}
+	for _, kind := range FactKinds() {
+		trusted.Facts = append(trusted.Facts, conformance.CoreFactAuthorization{
+			Kind: kind,
+			Emissions: []conformance.CoreFactEmission{{
+				CollectorKind:  CollectorKind,
+				SchemaVersions: []string{SchemaVersion},
+			}},
+			ReducerPhases:    []string{manifestReducerPhase},
+			PayloadSchemaRef: kind,
+		})
+	}
+	return trusted
+}
+
 // TestProducerFixtureConformance exercises the real Handler -> ClaimedSource ->
 // HTTPClient Collect() path offline against a local httptest.Server, proving
 // schema validity, manifest and SDK contract compliance, two-run determinism,
@@ -279,6 +302,8 @@ func TestProducerFixtureConformance(t *testing.T) {
 		PayloadSchemas:          fixturepack.Schemas(),
 		Contract:                &contract,
 		Manifest:                &manifest,
+		CoreFacts:               trustedCoreFacts(manifest),
+		ReservedFactKinds:       FactKinds(),
 		EnforcePlaceholderHosts: true,
 	}
 

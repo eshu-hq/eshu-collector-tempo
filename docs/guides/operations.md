@@ -29,9 +29,9 @@ seeded manifest.yaml sha256:<digest> changed=<bool>
 
 Re-run it whenever you like. It's built for that.
 
-Pass `--image-ref`, or set `COLLECTOR_IMAGE_REF` and let the flag win when both exist, and seed stamps the deployed digest into the seeded manifest. An image can't know its own digest, so the deployer supplies it. One trailing newline gets trimmed, because copy-paste happens. Any other shape exits non-zero before a single file is written, and the bad value never gets echoed back. Skip the ref and the repo placeholder (an all-zero digest in `manifest.yaml`) ships unchanged. Tests fail loudly if a real digest ever gets committed there, which keeps everyone honest.
+Pass `--image-ref`, or set `COLLECTOR_IMAGE_REF` and let the flag win when both exist, and seed stamps the deployed digest into the seeded manifest. An image can't know its own digest, so the deployer supplies it. One trailing newline gets trimmed, because copy-paste happens. Any other shape exits non-zero before a single file is written, and the bad value never gets echoed back. Skip the ref and the repo placeholder (an all-zero digest in `manifest.yaml`) ships unchanged. Tests check that the manifest names a full sha256 digest, not which one, so keep the placeholder in the repo and let seed stamp the real digest.
 
-Identity for your notes: `dev.eshu.collector.tempo`, version `0.2.0`, collector kind `tempo`, platform `linux/amd64`, compatible core `>=0.0.5 <0.2.0`.
+Identity for your notes: `dev.eshu.collector.tempo`, version `0.2.1`, collector kind `tempo`, platform `linux/amd64`, compatible core `>=0.1.1 <0.2.0`.
 
 ## Deadlines
 

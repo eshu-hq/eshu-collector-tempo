@@ -72,7 +72,7 @@ On Grafana Cloud, issue an Access Policy token with only the `traces:read` scope
 
 Allowlisted structural tags in plaintext, everything else out. You learn which services, namespaces, and Kubernetes workloads a Tempo target serves (from an allowlist such as `service.name` and `k8s.deployment.name`), plus optional service-to-service call edges, without a span, exemplar, or raw trace ID landing in a fact. The collector emits `observability.source_instance`, `observability.observed_trace_signal`, `observability.service_graph_edge`, and `observability.coverage_warning`. If part of the read comes up short, the result says partial and tells you why.
 
-The manifest version is `0.2.0` for collector kind `tempo`; see [manifest.yaml](manifest.yaml).
+The manifest version is `0.2.1` for collector kind `tempo`; see [manifest.yaml](manifest.yaml).
 
 ## Developing
 

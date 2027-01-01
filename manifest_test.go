@@ -8,14 +8,15 @@ import (
 	"encoding/json"
 	"os"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
 )
 
 // manifestFacts is the subset of manifest.yaml this repository asserts: the
-// component identity, the SDK protocol, digest-pinned placeholder artifacts,
-// the emitted fact kinds with their schema versions and source confidence,
+// component identity, the SDK protocol, digest-pinned artifacts, the
+// emitted fact kinds with their schema versions and source confidence,
 // and the reserved telemetry metricsPrefix. The manifest is hand-maintained
 // and tiny; a line scanner keeps this package free of a YAML dependency for
 // one gate.
@@ -152,39 +153,55 @@ func appendInlineList(dst []string, line string) []string {
 	return dst
 }
 
-// digestPinned reports whether image carries a full sha256 digest reference.
-func digestPinned(image string) bool {
-	at := strings.LastIndex(image, "@sha256:")
-	if at < 0 {
-		return false
-	}
-	digest := image[at+len("@sha256:"):]
-	if len(digest) != 64 {
-		return false
-	}
-	for _, c := range digest {
-		if (c < '0' || c > '9') && (c < 'a' || c > 'f') && (c < 'A' || c > 'F') {
-			return false
+// artifactDigestPattern matches a full lowercase sha256 digest reference.
+var artifactDigestPattern = regexp.MustCompile(`@sha256:[0-9a-f]{64}$`)
+
+const (
+	manifestCompatibleCore = ">=0.1.1 <0.2.0"
+	// manifestReducerPhase is the reducer domain core's fact-kind registry
+	// assigns to every observability.* kind. Core conformance requires the
+	// manifest to declare exactly the phases its authorized kinds feed.
+	manifestReducerPhase = "observability_coverage_correlation"
+)
+
+// TestArtifactDigestPattern pins the digest format on both sides: a full
+// lowercase sha256 digest passes, and a tag or malformed digest fails.
+func TestArtifactDigestPattern(t *testing.T) {
+	t.Parallel()
+
+	const repo = "ghcr.io/eshu-hq/eshu-collector-tempo"
+	hex := strings.Repeat("a1", 32)
+	for image, want := range map[string]bool{
+		repo + "@sha256:" + hex:                  true,
+		repo + "@sha256:" + hex[:63]:             false,
+		repo + "@sha256:" + hex + "0":            false,
+		repo + "@sha256:" + strings.ToUpper(hex): false,
+		repo + ":latest":                         false,
+	} {
+		if got := artifactDigestPattern.MatchString(image); got != want {
+			t.Errorf("digest pattern match for %q = %t, want %t", image, got, want)
 		}
 	}
-	return true
 }
 
-// placeholderDigest is the artifact digest the repository manifest carries
-// permanently. manifest.yaml is go:embed'ed into the binary, so a digest
-// written into it would belong to an older build than the image that embeds
-// it. The deployed digest is stamped at deploy time by `collector seed
-// --image-ref` instead (README, "Image and seeding").
-const placeholderDigest = "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+// TestManifestCoreContract pins what core checks before it admits this
+// collector: the supported core range and the reducer domain that consumes
+// every emitted kind.
+func TestManifestCoreContract(t *testing.T) {
+	t.Parallel()
 
-// isPlaceholderImage reports whether image names the placeholder digest.
-func isPlaceholderImage(image string) bool {
-	return strings.HasSuffix(image, "@"+placeholderDigest)
+	spec := loadConformanceManifest(t).Spec
+	if spec.CompatibleCore != manifestCompatibleCore {
+		t.Errorf("spec.compatibleCore = %q, want %q", spec.CompatibleCore, manifestCompatibleCore)
+	}
+	if got, want := spec.ConsumerContracts.Reducer.Phases, []string{manifestReducerPhase}; !reflect.DeepEqual(got, want) {
+		t.Errorf("spec.consumerContracts.reducer.phases = %v, want %v", got, want)
+	}
 }
 
 // TestManifestMatchesContract proves the component manifest matches the
 // collector contract: the task-pinned id, the SDK protocol, digest-pinned
-// placeholder artifacts, and exactly the four emitted observability kinds
+// artifacts, and exactly the four emitted observability kinds
 // at 1.0.0 reported, each with a payloadSchemaRef equal to its kind.
 func TestManifestMatchesContract(t *testing.T) {
 	t.Parallel()
@@ -218,15 +235,11 @@ func TestManifestMatchesContract(t *testing.T) {
 		t.Fatal("manifest declares no artifacts")
 	}
 	for _, image := range manifest.artifactImages {
-		if !digestPinned(image) {
+		if !artifactDigestPattern.MatchString(image) {
 			t.Fatalf("artifact image %q is not digest-pinned", image)
 		}
 		if strings.Contains(image, ":latest") {
 			t.Fatalf("artifact image %q uses a mutable tag", image)
-		}
-		if !isPlaceholderImage(image) {
-			t.Fatalf("artifact image %q is not the placeholder digest: do not commit a real digest "+
-				"(the manifest is embedded in the image); stamp the deployed one with collector seed --image-ref", image)
 		}
 	}
 	wantKinds := map[string][]string{}
