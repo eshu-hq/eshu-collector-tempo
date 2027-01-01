@@ -15,7 +15,7 @@ spec:
     adapter: process
   artifacts:
     - platform: linux/amd64
-      image: ghcr.io/eshu-hq/eshu-collector-tempo@sha256:0000000000000000000000000000000000000000000000000000000000000000
+      image: ghcr.io/eshu-hq/eshu-collector-tempo@sha256:67abc45b17c7e77edd0f74dc37c415b1ae2b35db69daef86e3f6deff51a55148
   # All four emitted observability kinds, each at schema 1.0.0 with a
   # payloadSchemaRef equal to its kind. The host checks permission to emit
   # each kind before it accepts a result.

@@ -238,6 +238,9 @@ func TestManifestMatchesContract(t *testing.T) {
 		if !artifactDigestPattern.MatchString(image) {
 			t.Fatalf("artifact image %q is not digest-pinned", image)
 		}
+		if strings.HasSuffix(image, "@sha256:"+strings.Repeat("0", 64)) {
+			t.Fatalf("artifact image %q must not use the all-zero placeholder digest", image)
+		}
 		if strings.Contains(image, ":latest") {
 			t.Fatalf("artifact image %q uses a mutable tag", image)
 		}
