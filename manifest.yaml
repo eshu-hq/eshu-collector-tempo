@@ -4,9 +4,9 @@ metadata:
   id: dev.eshu.collector.tempo
   name: Tempo collector
   publisher: eshu-hq
-  version: 0.2.0
+  version: 0.2.1
 spec:
-  compatibleCore: ">=0.0.5 <0.2.0"
+  compatibleCore: ">=0.1.1 <0.2.0"
   componentType: collector
   collectorKinds:
     - tempo
@@ -44,6 +44,10 @@ spec:
         - 1.0.0
       sourceConfidence:
         - reported
+  consumerContracts:
+    reducer:
+      phases:
+        - observability_coverage_correlation
   # Prefix for eshu_dp_tempo_* OpenTelemetry metrics recorded in-process via
   # eshu-sdk/otel BootstrapCollector and relayed to the host in Result.Telemetry.
   telemetry:
